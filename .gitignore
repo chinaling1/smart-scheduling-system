@@ -1,0 +1,39 @@
+# Python
+__pycache__/
+*.py[cod]
+*$py.class
+*.so
+*.egg-info/
+dist/
+build/exe/
+*.egg
+
+# Virtual Environment
+venv/
+env/
+.venv/
+
+# Database
+*.db
+*.sqlite3
+
+# IDE
+.vscode/
+.idea/
+*.swp
+*.swo
+
+# OS
+Thumbs.db
+.DS_Store
+
+# PyInstaller
+build/exe/
+build/dist/
+*.spec.bak
+
+# Logs
+*.log
+
+# Reports (HTML deliverable)
+course-scheduling-requirements/
