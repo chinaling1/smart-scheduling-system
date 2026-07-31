@@ -1,0 +1,536 @@
+/* 智能排课系统 — 前端应用逻辑 */
+
+const API = '/api';
+let schedulingPollTimer = null;
+
+// ─── 工具函数 ───
+
+async function fetchJSON(url, options = {}) {
+    const resp = await fetch(url, options);
+    const data = await resp.json();
+    if (!resp.ok) throw new Error(data.detail || '请求失败');
+    return data;
+}
+
+function showToast(msg, type = 'info') {
+    const toast = document.getElementById('toast');
+    toast.textContent = msg;
+    toast.className = `toast ${type}`;
+    toast.style.display = 'block';
+    setTimeout(() => { toast.style.display = 'none'; }, 3000);
+}
+
+function navigateTo(page) {
+    document.querySelectorAll('.nav-item').forEach(n => n.classList.remove('active'));
+    document.querySelector(`.nav-item[data-page="${page}"]`)?.classList.add('active');
+    document.querySelectorAll('.page').forEach(p => p.classList.remove('active'));
+    document.getElementById(`page-${page}`)?.classList.add('active');
+    if (page === 'dashboard') loadDashboard();
+    if (page === 'timetable') loadTimetable();
+}
+
+document.querySelectorAll('.nav-item').forEach(item => {
+    item.addEventListener('click', (e) => {
+        e.preventDefault();
+        navigateTo(item.dataset.page);
+    });
+});
+
+// ─── 仪表盘 ───
+
+async function loadDashboard() {
+    try {
+        const [teachers, courses, classrooms, classes, plans] = await Promise.all([
+            fetchJSON(`${API}/teachers`), fetchJSON(`${API}/courses`),
+            fetchJSON(`${API}/classrooms`), fetchJSON(`${API}/classes`),
+            fetchJSON(`${API}/teaching-plans`),
+        ]);
+        document.getElementById('stat-teachers').textContent = teachers.length;
+        document.getElementById('stat-courses').textContent = courses.length;
+        document.getElementById('stat-classrooms').textContent = classrooms.length;
+        document.getElementById('stat-classes').textContent = classes.length;
+        document.getElementById('stat-plans').textContent = plans.length;
+        try {
+            const result = await fetchJSON(`${API}/scheduling/result`);
+            document.getElementById('stat-schedules').textContent = result.schedule?.length || 0;
+        } catch { document.getElementById('stat-schedules').textContent = '0'; }
+    } catch (e) { showToast('加载数据失败: ' + e.message, 'error'); }
+}
+
+// ─── 教师 ───
+
+async function loadTeachers() {
+    try {
+        const teachers = await fetchJSON(`${API}/teachers`);
+        const tbody = document.getElementById('teachers-tbody');
+        tbody.innerHTML = teachers.map(t => `
+            <tr>
+                <td>${t.id}</td><td>${t.name}</td><td>${t.employee_id}</td>
+                <td>${t.department || '-'}</td><td>${t.title || '-'}</td>
+                <td>${t.max_hours_per_day}</td><td>${t.max_hours_per_week}</td>
+                <td><button class="btn btn-sm btn-outline" onclick="editTeacher(${t.id})">编辑</button> <button class="btn btn-sm btn-danger" onclick="deleteTeacher(${t.id})">删除</button></td>
+            </tr>`).join('') || '<tr><td colspan="8" class="empty-hint">暂无数据</td></tr>';
+    } catch (e) { showToast('加载失败: ' + e.message, 'error'); }
+}
+
+function openModal(id) {
+    document.getElementById('modal-overlay').style.display = 'flex';
+    document.getElementById(id).style.display = 'flex';
+    if (id === 'plan-modal') loadPlanOptions();
+}
+
+function closeModal(id) {
+    document.getElementById(id).style.display = 'none';
+    document.getElementById('modal-overlay').style.display = 'none';
+}
+
+function closeModalOverlay(e) {
+    if (e.target === document.getElementById('modal-overlay')) {
+        document.querySelectorAll('.modal').forEach(m => m.style.display = 'none');
+        document.getElementById('modal-overlay').style.display = 'none';
+    }
+}
+
+function editTeacher(id) {
+    fetchJSON(`${API}/teachers/${id}`).then(t => {
+        document.getElementById('teacher-id').value = t.id;
+        document.getElementById('teacher-name').value = t.name;
+        document.getElementById('teacher-employee-id').value = t.employee_id;
+        document.getElementById('teacher-department').value = t.department || '';
+        document.getElementById('teacher-title').value = t.title || '';
+        document.getElementById('teacher-max-day').value = t.max_hours_per_day;
+        document.getElementById('teacher-max-week').value = t.max_hours_per_week;
+        document.getElementById('teacher-modal-title').textContent = '编辑教师';
+        openModal('teacher-modal');
+    });
+}
+
+async function saveTeacher() {
+    const id = document.getElementById('teacher-id').value;
+    const data = {
+        name: document.getElementById('teacher-name').value,
+        employee_id: document.getElementById('teacher-employee-id').value,
+        department: document.getElementById('teacher-department').value || null,
+        title: document.getElementById('teacher-title').value || null,
+        max_hours_per_day: parseInt(document.getElementById('teacher-max-day').value),
+        max_hours_per_week: parseInt(document.getElementById('teacher-max-week').value),
+    };
+    try {
+        if (id) await fetchJSON(`${API}/teachers/${id}`, { method: 'PUT', headers: {'Content-Type':'application/json'}, body: JSON.stringify(data) });
+        else await fetchJSON(`${API}/teachers`, { method: 'POST', headers: {'Content-Type':'application/json'}, body: JSON.stringify(data) });
+        showToast('保存成功', 'success');
+        closeModal('teacher-modal');
+        loadTeachers();
+    } catch (e) { showToast('保存失败: ' + e.message, 'error'); }
+}
+
+async function deleteTeacher(id) {
+    if (!confirm('确认删除?')) return;
+    try { await fetchJSON(`${API}/teachers/${id}`, { method: 'DELETE' }); showToast('删除成功', 'success'); loadTeachers(); }
+    catch (e) { showToast('删除失败: ' + e.message, 'error'); }
+}
+
+// ─── 课程 ───
+
+async function loadCourses() {
+    try {
+        const courses = await fetchJSON(`${API}/courses`);
+        document.getElementById('courses-tbody').innerHTML = courses.map(c => `
+            <tr><td>${c.id}</td><td>${c.name}</td><td>${c.code}</td>
+            <td>${c.credit_hours}</td><td>${c.course_type}</td>
+            <td><span style="display:inline-block;width:16px;height:16px;background:${c.color};border-radius:3px;vertical-align:middle"></span> ${c.color}</td>
+            <td><button class="btn btn-sm btn-outline" onclick="editCourse(${c.id})">编辑</button> <button class="btn btn-sm btn-danger" onclick="deleteEntity('courses',${c.id})">删除</button></td></tr>`).join('') || '<tr><td colspan="7" class="empty-hint">暂无数据</td></tr>';
+    } catch (e) { showToast('加载失败', 'error'); }
+}
+
+function editCourse(id) {
+    fetchJSON(`${API}/courses/${id}`).then(c => {
+        document.getElementById('course-id').value = c.id;
+        document.getElementById('course-name').value = c.name;
+        document.getElementById('course-code').value = c.code;
+        document.getElementById('course-credit').value = c.credit_hours;
+        document.getElementById('course-type').value = c.course_type;
+        document.getElementById('course-color').value = c.color;
+        document.getElementById('course-modal-title').textContent = '编辑课程';
+        openModal('course-modal');
+    });
+}
+
+async function saveCourse() {
+    const id = document.getElementById('course-id').value;
+    const data = {
+        name: document.getElementById('course-name').value,
+        code: document.getElementById('course-code').value,
+        credit_hours: parseInt(document.getElementById('course-credit').value),
+        course_type: document.getElementById('course-type').value,
+        color: document.getElementById('course-color').value,
+    };
+    try {
+        if (id) await fetchJSON(`${API}/courses/${id}`, { method: 'PUT', headers: {'Content-Type':'application/json'}, body: JSON.stringify(data) });
+        else await fetchJSON(`${API}/courses`, { method: 'POST', headers: {'Content-Type':'application/json'}, body: JSON.stringify(data) });
+        showToast('保存成功', 'success'); closeModal('course-modal'); loadCourses();
+    } catch (e) { showToast('保存失败: ' + e.message, 'error'); }
+}
+
+// ─── 教室 ───
+
+async function loadClassrooms() {
+    try {
+        const rooms = await fetchJSON(`${API}/classrooms`);
+        document.getElementById('classrooms-tbody').innerHTML = rooms.map(r => `
+            <tr><td>${r.id}</td><td>${r.name}</td><td>${r.building || '-'}</td>
+            <td>${r.capacity}</td><td>${r.room_type}</td>
+            <td><button class="btn btn-sm btn-outline" onclick="editClassroom(${r.id})">编辑</button> <button class="btn btn-sm btn-danger" onclick="deleteEntity('classrooms',${r.id})">删除</button></td></tr>`).join('') || '<tr><td colspan="6" class="empty-hint">暂无数据</td></tr>';
+    } catch (e) { showToast('加载失败', 'error'); }
+}
+
+function editClassroom(id) {
+    fetchJSON(`${API}/classrooms/${id}`).then(r => {
+        document.getElementById('classroom-id').value = r.id;
+        document.getElementById('classroom-name').value = r.name;
+        document.getElementById('classroom-building').value = r.building || '';
+        document.getElementById('classroom-capacity').value = r.capacity;
+        document.getElementById('classroom-type').value = r.room_type;
+        document.getElementById('classroom-modal-title').textContent = '编辑教室';
+        openModal('classroom-modal');
+    });
+}
+
+async function saveClassroom() {
+    const id = document.getElementById('classroom-id').value;
+    const data = {
+        name: document.getElementById('classroom-name').value,
+        building: document.getElementById('classroom-building').value || null,
+        capacity: parseInt(document.getElementById('classroom-capacity').value),
+        room_type: document.getElementById('classroom-type').value,
+    };
+    try {
+        if (id) await fetchJSON(`${API}/classrooms/${id}`, { method: 'PUT', headers: {'Content-Type':'application/json'}, body: JSON.stringify(data) });
+        else await fetchJSON(`${API}/classrooms`, { method: 'POST', headers: {'Content-Type':'application/json'}, body: JSON.stringify(data) });
+        showToast('保存成功', 'success'); closeModal('classroom-modal'); loadClassrooms();
+    } catch (e) { showToast('保存失败: ' + e.message, 'error'); }
+}
+
+// ─── 班级 ───
+
+async function loadClasses() {
+    try {
+        const classes = await fetchJSON(`${API}/classes`);
+        document.getElementById('classes-tbody').innerHTML = classes.map(c => `
+            <tr><td>${c.id}</td><td>${c.name}</td><td>${c.grade || '-'}</td>
+            <td>${c.student_count}</td>
+            <td><button class="btn btn-sm btn-outline" onclick="editClass(${c.id})">编辑</button> <button class="btn btn-sm btn-danger" onclick="deleteEntity('classes',${c.id})">删除</button></td></tr>`).join('') || '<tr><td colspan="5" class="empty-hint">暂无数据</td></tr>';
+    } catch (e) { showToast('加载失败', 'error'); }
+}
+
+function editClass(id) {
+    fetchJSON(`${API}/classes/${id}`).then(c => {
+        document.getElementById('class-id').value = c.id;
+        document.getElementById('class-name').value = c.name;
+        document.getElementById('class-grade').value = c.grade || '';
+        document.getElementById('class-count').value = c.student_count;
+        document.getElementById('class-modal-title').textContent = '编辑班级';
+        openModal('class-modal');
+    });
+}
+
+async function saveClass() {
+    const id = document.getElementById('class-id').value;
+    const data = {
+        name: document.getElementById('class-name').value,
+        grade: document.getElementById('class-grade').value || null,
+        student_count: parseInt(document.getElementById('class-count').value),
+    };
+    try {
+        if (id) await fetchJSON(`${API}/classes/${id}`, { method: 'PUT', headers: {'Content-Type':'application/json'}, body: JSON.stringify(data) });
+        else await fetchJSON(`${API}/classes`, { method: 'POST', headers: {'Content-Type':'application/json'}, body: JSON.stringify(data) });
+        showToast('保存成功', 'success'); closeModal('class-modal'); loadClasses();
+    } catch (e) { showToast('保存失败: ' + e.message, 'error'); }
+}
+
+// ─── 通用删除 ───
+
+async function deleteEntity(endpoint, id) {
+    if (!confirm('确认删除?')) return;
+    try { await fetchJSON(`${API}/${endpoint}/${id}`, { method: 'DELETE' }); showToast('删除成功', 'success'); 
+        if (endpoint === 'courses') loadCourses();
+        if (endpoint === 'classrooms') loadClassrooms();
+        if (endpoint === 'classes') loadClasses();
+    } catch (e) { showToast('删除失败: ' + e.message, 'error'); }
+}
+
+// ─── 教学计划 ───
+
+async function loadPlans() {
+    try {
+        const plans = await fetchJSON(`${API}/teaching-plans`);
+        document.getElementById('plans-tbody').innerHTML = plans.map(p => `
+            <tr><td>${p.id}</td><td>${p.course_name}</td><td>${p.teacher_name}</td>
+            <td>${p.class_name}</td><td>${p.weekly_hours}</td><td>${p.semester}</td>
+            <td>${p.required_room_type || '无'}</td>
+            <td><button class="btn btn-sm btn-outline" onclick="editPlan(${p.id})">编辑</button> <button class="btn btn-sm btn-danger" onclick="deletePlan(${p.id})">删除</button></td></tr>`).join('') || '<tr><td colspan="8" class="empty-hint">暂无数据</td></tr>';
+    } catch (e) { showToast('加载失败', 'error'); }
+}
+
+async function loadPlanOptions() {
+    try {
+        const [courses, teachers, classes] = await Promise.all([
+            fetchJSON(`${API}/courses`), fetchJSON(`${API}/teachers`), fetchJSON(`${API}/classes`),
+        ]);
+        document.getElementById('plan-course').innerHTML = courses.map(c => `<option value="${c.id}">${c.name}</option>`).join('');
+        document.getElementById('plan-teacher').innerHTML = teachers.map(t => `<option value="${t.id}">${t.name}</option>`).join('');
+        document.getElementById('plan-class').innerHTML = classes.map(c => `<option value="${c.id}">${c.name}</option>`).join('');
+    } catch (e) { showToast('加载选项失败', 'error'); }
+}
+
+async function editPlan(id) {
+    try {
+        await loadPlanOptions();
+        const plans = await fetchJSON(`${API}/teaching-plans`);
+        const p = plans.find(x => x.id === id);
+        if (!p) return;
+        document.getElementById('plan-id').value = p.id;
+        document.getElementById('plan-course').value = p.course_id;
+        document.getElementById('plan-teacher').value = p.teacher_id;
+        document.getElementById('plan-class').value = p.class_id;
+        document.getElementById('plan-hours').value = p.weekly_hours;
+        document.getElementById('plan-semester').value = p.semester;
+        if (p.required_room_type) document.getElementById('plan-room-type').value = p.required_room_type;
+        document.getElementById('plan-consecutive').checked = p.consecutive;
+        document.getElementById('plan-modal-title').textContent = '编辑教学计划';
+        openModal('plan-modal');
+    } catch (e) { showToast('加载失败', 'error'); }
+}
+
+async function savePlan() {
+    const id = document.getElementById('plan-id').value;
+    const data = {
+        course_id: parseInt(document.getElementById('plan-course').value),
+        teacher_id: parseInt(document.getElementById('plan-teacher').value),
+        class_id: parseInt(document.getElementById('plan-class').value),
+        weekly_hours: parseInt(document.getElementById('plan-hours').value),
+        semester: document.getElementById('plan-semester').value,
+        required_room_type: document.getElementById('plan-room-type').value || null,
+        consecutive: document.getElementById('plan-consecutive').checked,
+    };
+    try {
+        if (id) await fetchJSON(`${API}/teaching-plans/${id}`, { method: 'PUT', headers: {'Content-Type':'application/json'}, body: JSON.stringify(data) });
+        else await fetchJSON(`${API}/teaching-plans`, { method: 'POST', headers: {'Content-Type':'application/json'}, body: JSON.stringify(data) });
+        showToast('保存成功', 'success'); closeModal('plan-modal'); loadPlans();
+    } catch (e) { showToast('保存失败: ' + e.message, 'error'); }
+}
+
+async function deletePlan(id) {
+    if (!confirm('确认删除?')) return;
+    try { await fetchJSON(`${API}/teaching-plans/${id}`, { method: 'DELETE' }); showToast('删除成功', 'success'); loadPlans(); }
+    catch (e) { showToast('删除失败: ' + e.message, 'error'); }
+}
+
+// ─── 时间段 ───
+
+async function loadTimeslots() {
+    try {
+        const ts = await fetchJSON(`${API}/timeslots`);
+        const days = ['', '周一', '周二', '周三', '周四', '周五', '周六', '周日'];
+        document.getElementById('timeslots-tbody').innerHTML = ts.map(t => `
+            <tr><td>${t.id}</td><td>${days[t.day_of_week]}</td><td>第${t.period}节</td>
+            <td>${t.start_time || '-'}</td><td>${t.end_time || '-'}</td>
+            <td>${t.is_morning ? '上午' : '下午'}</td>
+            <td>${t.is_available ? '<span class="badge badge-success">可用</span>' : '<span class="badge badge-warning">禁用</span>'}</td>
+            <td><button class="btn btn-sm btn-outline" onclick="toggleTimeslot(${t.id})">${t.is_available ? '禁用' : '启用'}</button> <button class="btn btn-sm btn-danger" onclick="deleteTimeslot(${t.id})">删除</button></td></tr>`).join('') || '<tr><td colspan="8" class="empty-hint">暂无数据</td></tr>';
+    } catch (e) { showToast('加载失败', 'error'); }
+}
+
+async function initDefaultTimeslots() {
+    try { const r = await fetchJSON(`${API}/timeslots/init-default`, { method: 'POST' }); showToast(r.message, 'success'); loadTimeslots(); }
+    catch (e) { showToast('初始化失败: ' + e.message, 'error'); }
+}
+
+async function toggleTimeslot(id) {
+    try { await fetchJSON(`${API}/timeslots/${id}/toggle-available`, { method: 'PUT' }); loadTimeslots(); }
+    catch (e) { showToast('操作失败', 'error'); }
+}
+
+async function deleteTimeslot(id) {
+    if (!confirm('确认删除?')) return;
+    try { await fetchJSON(`${API}/timeslots/${id}`, { method: 'DELETE' }); showToast('删除成功', 'success'); loadTimeslots(); }
+    catch (e) { showToast('删除失败', 'error'); }
+}
+
+// ─── 智能排课 ───
+
+async function triggerScheduling() {
+    const data = {
+        population_size: parseInt(document.getElementById('cfg-population').value),
+        generations: parseInt(document.getElementById('cfg-generations').value),
+        crossover_rate: parseFloat(document.getElementById('cfg-crossover').value),
+        mutation_rate: parseFloat(document.getElementById('cfg-mutation').value),
+        elite_count: parseInt(document.getElementById('cfg-elite').value),
+    };
+    try {
+        const r = await fetchJSON(`${API}/scheduling/trigger`, { method: 'POST', headers: {'Content-Type':'application/json'}, body: JSON.stringify(data) });
+        showToast('排课已启动', 'success');
+        document.getElementById('btn-trigger').style.display = 'none';
+        document.getElementById('btn-cancel').style.display = 'inline-flex';
+        document.getElementById('progress-section').style.display = 'block';
+        pollSchedulingStatus();
+    } catch (e) { showToast('启动失败: ' + e.message, 'error'); }
+}
+
+function pollSchedulingStatus() {
+    if (schedulingPollTimer) clearInterval(schedulingPollTimer);
+    schedulingPollTimer = setInterval(async () => {
+        try {
+            const status = await fetchJSON(`${API}/scheduling/status`);
+            const pct = Math.round(status.progress || 0);
+            document.getElementById('progress-bar').style.width = pct + '%';
+            document.getElementById('progress-text').textContent = `${pct}% (${status.status})`;
+
+            if (status.status === 'completed') {
+                clearInterval(schedulingPollTimer);
+                document.getElementById('btn-trigger').style.display = 'inline-flex';
+                document.getElementById('btn-cancel').style.display = 'none';
+                const result = await fetchJSON(`${API}/scheduling/result`);
+                showSchedulingResult(status, result);
+                showToast('排课完成!', 'success');
+            } else if (status.status === 'failed') {
+                clearInterval(schedulingPollTimer);
+                document.getElementById('btn-trigger').style.display = 'inline-flex';
+                document.getElementById('btn-cancel').style.display = 'none';
+                showToast('排课失败: ' + status.error, 'error');
+            }
+        } catch (e) { /* 继续轮询 */ }
+    }, 1000);
+}
+
+function showSchedulingResult(status, result) {
+    const section = document.getElementById('result-section');
+    section.style.display = 'block';
+    const schedule = result.schedule || [];
+    document.getElementById('result-stats').innerHTML = `
+        <div class="result-stat-item"><div class="num" style="color:var(--success)">${schedule.length}</div><div class="label">排课总数</div></div>
+        <div class="result-stat-item"><div class="num" style="color:var(--danger)">${status.hard_violations}</div><div class="label">硬约束违反</div></div>
+        <div class="result-stat-item"><div class="num" style="color:var(--warning)">${status.soft_violations}</div><div class="label">软约束违反</div></div>
+        <div class="result-stat-item"><div class="num" style="color:var(--primary)">${status.fitness?.toFixed(1) || '-'}</div><div class="label">适应度</div></div>`;
+}
+
+async function cancelScheduling() {
+    try { await fetchJSON(`${API}/scheduling/cancel`, { method: 'POST' }); showToast('取消中...', 'info'); }
+    catch (e) { showToast('取消失败', 'error'); }
+}
+
+async function clearSchedule() {
+    if (!confirm('确认清空所有排课结果?')) return;
+    try { await fetchJSON(`${API}/scheduling/clear`, { method: 'DELETE' }); showToast('已清空', 'success'); document.getElementById('result-section').style.display = 'none'; }
+    catch (e) { showToast('操作失败', 'error'); }
+}
+
+// ─── 课表 ───
+
+async function loadTimetable() {
+    const view = document.getElementById('timetable-view').value;
+    const entitySelect = document.getElementById('timetable-entity');
+    
+    // 加载实体选项
+    try {
+        let entities = [];
+        if (view === 'class') entities = await fetchJSON(`${API}/classes`);
+        else if (view === 'teacher') entities = await fetchJSON(`${API}/teachers`);
+        else if (view === 'room') entities = await fetchJSON(`${API}/classrooms`);
+        const currentVal = entitySelect.value;
+        entitySelect.innerHTML = entities.map(e => `<option value="${e.id}">${e.name}</option>`).join('');
+        if (currentVal) entitySelect.value = currentVal;
+    } catch (e) { return; }
+
+    const entityId = entitySelect.value;
+    if (!entityId) { document.getElementById('timetable-container').innerHTML = '<p class="empty-hint">请选择查看对象</p>'; return; }
+
+    try {
+        const resp = await fetchJSON(`${API}/scheduling/timetable?view=${view}&entity_id=${entityId}`);
+        renderTimetable(resp.timetable || []);
+    } catch (e) { document.getElementById('timetable-container').innerHTML = '<p class="empty-hint">暂无排课数据</p>'; }
+}
+
+function renderTimetable(timetable) {
+    const days = ['', '周一', '周二', '周三', '周四', '周五', '周六', '周日'];
+    const maxPeriod = 12;
+    const grid = {};
+    timetable.forEach(item => {
+        const key = `${item.day_of_week}-${item.period}`;
+        grid[key] = item;
+    });
+
+    let html = '<table class="timetable-grid"><thead><tr><th>节次</th>';
+    for (let d = 1; d <= 5; d++) html += `<th>${days[d]}</th>`;
+    html += '</tr></thead><tbody>';
+    for (let p = 1; p <= maxPeriod; p++) {
+        html += `<tr><td style="text-align:center;font-weight:600">第${p}节</td>`;
+        for (let d = 1; d <= 5; d++) {
+            const item = grid[`${d}-${p}`];
+            if (item) {
+                html += `<td><div class="timetable-cell" style="background:${item.course_color}" title="${item.teacher_name} / ${item.classroom_name}">
+                    <div class="course-name">${item.course_name}</div>
+                    <div class="course-info">${item.teacher_name}<br>${item.classroom_name || ''}</div></div></td>`;
+            } else html += '<td></td>';
+        }
+        html += '</tr>';
+    }
+    html += '</tbody></table>';
+    document.getElementById('timetable-container').innerHTML = html;
+}
+
+// ─── 导入导出 ───
+
+function exportData(type) {
+    const urls = { teachers: `${API}/export/teachers/csv`, courses: `${API}/export/courses/csv`, schedule: `${API}/export/schedule/json` };
+    window.open(urls[type], '_blank');
+}
+
+async function importTeachers() {
+    const fileInput = document.getElementById('import-file');
+    if (!fileInput.files[0]) { showToast('请选择文件', 'error'); return; }
+    const formData = new FormData();
+    formData.append('file', fileInput.files[0]);
+    try {
+        const resp = await fetch(`${API}/export/import/teachers/csv`, { method: 'POST', body: formData });
+        const data = await resp.json();
+        showToast(`导入成功: ${data.imported}条`, 'success');
+    } catch (e) { showToast('导入失败', 'error'); }
+}
+
+function downloadTemplate() { window.open(`${API}/export/template/teachers/csv`, '_blank'); }
+
+// ─── 页面切换时自动加载数据 ───
+
+const pageLoaders = {
+    teachers: loadTeachers, courses: loadCourses, classrooms: loadClassrooms,
+    classes: loadClasses, plans: loadPlans, timeslots: loadTimeslots,
+};
+
+const originalNavigate = navigateTo;
+navigateTo = function(page) {
+    originalNavigate(page);
+    if (pageLoaders[page]) pageLoaders[page]();
+};
+
+// ─── 初始化 ───
+
+window.addEventListener('DOMContentLoaded', () => {
+    loadDashboard();
+    // 重置模态框标题
+    document.querySelectorAll('.modal').forEach(m => {
+        const titleId = m.id.replace('-modal', '-modal-title');
+        const titleEl = document.getElementById(titleId);
+        if (titleEl) titleEl.dataset.default = titleEl.textContent;
+    });
+});
+
+// 重置模态框
+document.querySelectorAll('[onclick^="openModal"]').forEach(btn => {
+    btn.addEventListener('click', () => {
+        const modalId = btn.getAttribute('onclick').match(/'([^']+)'/)[1];
+        const titleEl = document.getElementById(`${modalId}-title`);
+        if (titleEl && titleEl.dataset.default) titleEl.textContent = titleEl.dataset.default;
+        document.querySelectorAll(`#${modalId} input[type="text"], #${modalId} input[type="number"], #${modalId} input[type="hidden"]`).forEach(i => { if (i.type !== 'hidden') i.value = ''; else i.value = ''; });
+    });
+});

@@ -1,0 +1,328 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>智能排课系统</title>
+    <link rel="stylesheet" href="/static/css/style.css">
+</head>
+<body>
+<div id="app">
+    <!-- 侧边栏 -->
+    <aside class="sidebar">
+        <div class="sidebar-header">
+            <h1>📋 智能排课</h1>
+        </div>
+        <nav class="sidebar-nav">
+            <a href="#" class="nav-item active" data-page="dashboard">📊 仪表盘</a>
+            <a href="#" class="nav-item" data-page="teachers">👨‍🏫 教师管理</a>
+            <a href="#" class="nav-item" data-page="courses">📚 课程管理</a>
+            <a href="#" class="nav-item" data-page="classrooms">🏫 教室管理</a>
+            <a href="#" class="nav-item" data-page="classes">🎓 班级管理</a>
+            <a href="#" class="nav-item" data-page="plans">📝 教学计划</a>
+            <a href="#" class="nav-item" data-page="timeslots">⏰ 时间段</a>
+            <a href="#" class="nav-item" data-page="scheduling">⚙️ 智能排课</a>
+            <a href="#" class="nav-item" data-page="timetable">📅 课表查看</a>
+            <a href="#" class="nav-item" data-page="export">📥 数据导入导出</a>
+        </nav>
+        <div class="sidebar-footer">
+            <span class="version">v1.0.0</span>
+        </div>
+    </aside>
+
+    <!-- 主内容区 -->
+    <main class="main-content">
+        <!-- 仪表盘 -->
+        <div id="page-dashboard" class="page active">
+            <h2 class="page-title">仪表盘</h2>
+            <div class="stats-grid">
+                <div class="stat-card" onclick="navigateTo('teachers')">
+                    <div class="stat-icon">👨‍🏫</div>
+                    <div class="stat-info"><span class="stat-num" id="stat-teachers">0</span><span class="stat-label">教师</span></div>
+                </div>
+                <div class="stat-card" onclick="navigateTo('courses')">
+                    <div class="stat-icon">📚</div>
+                    <div class="stat-info"><span class="stat-num" id="stat-courses">0</span><span class="stat-label">课程</span></div>
+                </div>
+                <div class="stat-card" onclick="navigateTo('classrooms')">
+                    <div class="stat-icon">🏫</div>
+                    <div class="stat-info"><span class="stat-num" id="stat-classrooms">0</span><span class="stat-label">教室</span></div>
+                </div>
+                <div class="stat-card" onclick="navigateTo('classes')">
+                    <div class="stat-icon">🎓</div>
+                    <div class="stat-info"><span class="stat-num" id="stat-classes">0</span><span class="stat-label">班级</span></div>
+                </div>
+                <div class="stat-card" onclick="navigateTo('plans')">
+                    <div class="stat-icon">📝</div>
+                    <div class="stat-info"><span class="stat-num" id="stat-plans">0</span><span class="stat-label">教学计划</span></div>
+                </div>
+                <div class="stat-card" onclick="navigateTo('timetable')">
+                    <div class="stat-icon">📅</div>
+                    <div class="stat-info"><span class="stat-num" id="stat-schedules">0</span><span class="stat-label">排课记录</span></div>
+                </div>
+            </div>
+            <div class="dashboard-actions">
+                <button class="btn btn-primary btn-lg" onclick="navigateTo('scheduling')">⚡ 开始排课</button>
+                <button class="btn btn-outline btn-lg" onclick="navigateTo('timetable')">📅 查看课表</button>
+            </div>
+        </div>
+
+        <!-- 教师管理 -->
+        <div id="page-teachers" class="page">
+            <div class="page-header">
+                <h2 class="page-title">教师管理</h2>
+                <button class="btn btn-primary" onclick="openModal('teacher-modal')">+ 添加教师</button>
+            </div>
+            <div class="table-container">
+                <table class="data-table">
+                    <thead><tr><th>ID</th><th>姓名</th><th>工号</th><th>院系</th><th>职称</th><th>日课时上限</th><th>周课时上限</th><th>操作</th></tr></thead>
+                    <tbody id="teachers-tbody"></tbody>
+                </table>
+            </div>
+        </div>
+
+        <!-- 课程管理 -->
+        <div id="page-courses" class="page">
+            <div class="page-header">
+                <h2 class="page-title">课程管理</h2>
+                <button class="btn btn-primary" onclick="openModal('course-modal')">+ 添加课程</button>
+            </div>
+            <div class="table-container">
+                <table class="data-table">
+                    <thead><tr><th>ID</th><th>课程名称</th><th>课程代码</th><th>学分</th><th>类型</th><th>颜色</th><th>操作</th></tr></thead>
+                    <tbody id="courses-tbody"></tbody>
+                </table>
+            </div>
+        </div>
+
+        <!-- 教室管理 -->
+        <div id="page-classrooms" class="page">
+            <div class="page-header">
+                <h2 class="page-title">教室管理</h2>
+                <button class="btn btn-primary" onclick="openModal('classroom-modal')">+ 添加教室</button>
+            </div>
+            <div class="table-container">
+                <table class="data-table">
+                    <thead><tr><th>ID</th><th>教室名称</th><th>楼栋</th><th>容量</th><th>类型</th><th>操作</th></tr></thead>
+                    <tbody id="classrooms-tbody"></tbody>
+                </table>
+            </div>
+        </div>
+
+        <!-- 班级管理 -->
+        <div id="page-classes" class="page">
+            <div class="page-header">
+                <h2 class="page-title">班级管理</h2>
+                <button class="btn btn-primary" onclick="openModal('class-modal')">+ 添加班级</button>
+            </div>
+            <div class="table-container">
+                <table class="data-table">
+                    <thead><tr><th>ID</th><th>班级名称</th><th>年级</th><th>学生人数</th><th>操作</th></tr></thead>
+                    <tbody id="classes-tbody"></tbody>
+                </table>
+            </div>
+        </div>
+
+        <!-- 教学计划 -->
+        <div id="page-plans" class="page">
+            <div class="page-header">
+                <h2 class="page-title">教学计划</h2>
+                <button class="btn btn-primary" onclick="openModal('plan-modal')">+ 添加教学计划</button>
+            </div>
+            <div class="table-container">
+                <table class="data-table">
+                    <thead><tr><th>ID</th><th>课程</th><th>教师</th><th>班级</th><th>周课时</th><th>学期</th><th>教室类型要求</th><th>操作</th></tr></thead>
+                    <tbody id="plans-tbody"></tbody>
+                </table>
+            </div>
+        </div>
+
+        <!-- 时间段 -->
+        <div id="page-timeslots" class="page">
+            <div class="page-header">
+                <h2 class="page-title">时间段管理</h2>
+                <button class="btn btn-primary" onclick="initDefaultTimeslots()">⚡ 初始化默认时间段</button>
+            </div>
+            <div class="table-container">
+                <table class="data-table">
+                    <thead><tr><th>ID</th><th>星期</th><th>节次</th><th>开始时间</th><th>结束时间</th><th>上午/下午</th><th>可用</th><th>操作</th></tr></thead>
+                    <tbody id="timeslots-tbody"></tbody>
+                </table>
+            </div>
+        </div>
+
+        <!-- 智能排课 -->
+        <div id="page-scheduling" class="page">
+            <h2 class="page-title">智能排课</h2>
+            <div class="scheduling-panel">
+                <div class="config-section">
+                    <h3>算法参数配置</h3>
+                    <div class="form-grid">
+                        <div class="form-group">
+                            <label>种群大小</label>
+                            <input type="number" id="cfg-population" value="50" min="10" max="500">
+                        </div>
+                        <div class="form-group">
+                            <label>迭代代数</label>
+                            <input type="number" id="cfg-generations" value="200" min="10" max="1000">
+                        </div>
+                        <div class="form-group">
+                            <label>交叉概率</label>
+                            <input type="number" id="cfg-crossover" value="0.8" min="0" max="1" step="0.1">
+                        </div>
+                        <div class="form-group">
+                            <label>变异概率</label>
+                            <input type="number" id="cfg-mutation" value="0.1" min="0" max="1" step="0.1">
+                        </div>
+                        <div class="form-group">
+                            <label>精英保留数</label>
+                            <input type="number" id="cfg-elite" value="2" min="0" max="10">
+                        </div>
+                    </div>
+                </div>
+                <div class="action-section">
+                    <button class="btn btn-primary btn-lg" id="btn-trigger" onclick="triggerScheduling()">⚡ 开始排课</button>
+                    <button class="btn btn-danger" id="btn-cancel" onclick="cancelScheduling()" style="display:none">⛔ 取消排课</button>
+                    <button class="btn btn-outline" onclick="clearSchedule()">🗑️ 清空排课</button>
+                </div>
+                <div class="progress-section" id="progress-section" style="display:none">
+                    <div class="progress-bar-container">
+                        <div class="progress-bar" id="progress-bar" style="width:0%"></div>
+                    </div>
+                    <span class="progress-text" id="progress-text">0%</span>
+                </div>
+                <div class="result-section" id="result-section" style="display:none">
+                    <h3>排课结果</h3>
+                    <div class="result-stats" id="result-stats"></div>
+                </div>
+            </div>
+        </div>
+
+        <!-- 课表查看 -->
+        <div id="page-timetable" class="page">
+            <div class="page-header">
+                <h2 class="page-title">课表查看</h2>
+                <div class="timetable-controls">
+                    <select id="timetable-view" onchange="loadTimetable()">
+                        <option value="class">按班级</option>
+                        <option value="teacher">按教师</option>
+                        <option value="room">按教室</option>
+                    </select>
+                    <select id="timetable-entity" onchange="loadTimetable()"></select>
+                </div>
+            </div>
+            <div class="timetable-container" id="timetable-container">
+                <p class="empty-hint">请先完成排课，或选择查看维度</p>
+            </div>
+        </div>
+
+        <!-- 导入导出 -->
+        <div id="page-export" class="page">
+            <h2 class="page-title">数据导入导出</h2>
+            <div class="export-grid">
+                <div class="export-card">
+                    <h3>📤 导出数据</h3>
+                    <button class="btn btn-outline" onclick="exportData('teachers')">导出教师CSV</button>
+                    <button class="btn btn-outline" onclick="exportData('courses')">导出课程CSV</button>
+                    <button class="btn btn-outline" onclick="exportData('schedule')">导出排课JSON</button>
+                </div>
+                <div class="export-card">
+                    <h3>📥 导入数据</h3>
+                    <div class="import-area">
+                        <input type="file" id="import-file" accept=".csv">
+                        <button class="btn btn-primary" onclick="importTeachers()">导入教师CSV</button>
+                    </div>
+                    <button class="btn btn-outline" onclick="downloadTemplate()">下载教师模板</button>
+                </div>
+            </div>
+        </div>
+    </main>
+</div>
+
+<!-- 模态框 -->
+<div id="modal-overlay" class="modal-overlay" style="display:none" onclick="closeModalOverlay(event)">
+    <!-- 教师模态框 -->
+    <div id="teacher-modal" class="modal" style="display:none">
+        <div class="modal-header"><h3 id="teacher-modal-title">添加教师</h3><button class="modal-close" onclick="closeModal('teacher-modal')">×</button></div>
+        <div class="modal-body">
+            <input type="hidden" id="teacher-id">
+            <div class="form-group"><label>姓名 *</label><input type="text" id="teacher-name" required></div>
+            <div class="form-group"><label>工号 *</label><input type="text" id="teacher-employee-id" required></div>
+            <div class="form-group"><label>院系</label><input type="text" id="teacher-department"></div>
+            <div class="form-group"><label>职称</label><input type="text" id="teacher-title"></div>
+            <div class="form-row">
+                <div class="form-group"><label>每日最大课时</label><input type="number" id="teacher-max-day" value="8" min="1" max="24"></div>
+                <div class="form-group"><label>每周最大课时</label><input type="number" id="teacher-max-week" value="30" min="1" max="80"></div>
+            </div>
+        </div>
+        <div class="modal-footer"><button class="btn btn-primary" onclick="saveTeacher()">保存</button><button class="btn btn-outline" onclick="closeModal('teacher-modal')">取消</button></div>
+    </div>
+
+    <!-- 课程模态框 -->
+    <div id="course-modal" class="modal" style="display:none">
+        <div class="modal-header"><h3 id="course-modal-title">添加课程</h3><button class="modal-close" onclick="closeModal('course-modal')">×</button></div>
+        <div class="modal-body">
+            <input type="hidden" id="course-id">
+            <div class="form-group"><label>课程名称 *</label><input type="text" id="course-name" required></div>
+            <div class="form-group"><label>课程代码 *</label><input type="text" id="course-code" required></div>
+            <div class="form-row">
+                <div class="form-group"><label>学分学时</label><input type="number" id="course-credit" value="2" min="1" max="10"></div>
+                <div class="form-group"><label>课程类型</label><select id="course-type"><option>必修</option><option>选修</option><option>实验</option></select></div>
+            </div>
+            <div class="form-group"><label>显示颜色</label><input type="color" id="course-color" value="#4A90D9"></div>
+        </div>
+        <div class="modal-footer"><button class="btn btn-primary" onclick="saveCourse()">保存</button><button class="btn btn-outline" onclick="closeModal('course-modal')">取消</button></div>
+    </div>
+
+    <!-- 教室模态框 -->
+    <div id="classroom-modal" class="modal" style="display:none">
+        <div class="modal-header"><h3 id="classroom-modal-title">添加教室</h3><button class="modal-close" onclick="closeModal('classroom-modal')">×</button></div>
+        <div class="modal-body">
+            <input type="hidden" id="classroom-id">
+            <div class="form-group"><label>教室名称 *</label><input type="text" id="classroom-name" required></div>
+            <div class="form-group"><label>楼栋</label><input type="text" id="classroom-building"></div>
+            <div class="form-row">
+                <div class="form-group"><label>容量</label><input type="number" id="classroom-capacity" value="60" min="1"></div>
+                <div class="form-group"><label>类型</label><select id="classroom-type"><option>普通</option><option>多媒体</option><option>实验室</option><option>机房</option></select></div>
+            </div>
+        </div>
+        <div class="modal-footer"><button class="btn btn-primary" onclick="saveClassroom()">保存</button><button class="btn btn-outline" onclick="closeModal('classroom-modal')">取消</button></div>
+    </div>
+
+    <!-- 班级模态框 -->
+    <div id="class-modal" class="modal" style="display:none">
+        <div class="modal-header"><h3 id="class-modal-title">添加班级</h3><button class="modal-close" onclick="closeModal('class-modal')">×</button></div>
+        <div class="modal-body">
+            <input type="hidden" id="class-id">
+            <div class="form-group"><label>班级名称 *</label><input type="text" id="class-name" required></div>
+            <div class="form-group"><label>年级</label><input type="text" id="class-grade"></div>
+            <div class="form-group"><label>学生人数</label><input type="number" id="class-count" value="40" min="1"></div>
+        </div>
+        <div class="modal-footer"><button class="btn btn-primary" onclick="saveClass()">保存</button><button class="btn btn-outline" onclick="closeModal('class-modal')">取消</button></div>
+    </div>
+
+    <!-- 教学计划模态框 -->
+    <div id="plan-modal" class="modal" style="display:none">
+        <div class="modal-header"><h3 id="plan-modal-title">添加教学计划</h3><button class="modal-close" onclick="closeModal('plan-modal')">×</button></div>
+        <div class="modal-body">
+            <input type="hidden" id="plan-id">
+            <div class="form-group"><label>课程 *</label><select id="plan-course"></select></div>
+            <div class="form-group"><label>教师 *</label><select id="plan-teacher"></select></div>
+            <div class="form-group"><label>班级 *</label><select id="plan-class"></select></div>
+            <div class="form-row">
+                <div class="form-group"><label>每周课时</label><input type="number" id="plan-hours" value="2" min="1" max="10"></div>
+                <div class="form-group"><label>学期</label><input type="text" id="plan-semester" value="2025-2026-1"></div>
+            </div>
+            <div class="form-group"><label>所需教室类型</label><select id="plan-room-type"><option value="">无要求</option><option>普通</option><option>多媒体</option><option>实验室</option><option>机房</option></select></div>
+            <div class="form-group"><label><input type="checkbox" id="plan-consecutive"> 要求连排</label></div>
+        </div>
+        <div class="modal-footer"><button class="btn btn-primary" onclick="savePlan()">保存</button><button class="btn btn-outline" onclick="closeModal('plan-modal')">取消</button></div>
+    </div>
+</div>
+
+<!-- 通知 -->
+<div id="toast" class="toast" style="display:none"></div>
+
+<script src="/static/js/app.js"></script>
+</body>
+</html>
