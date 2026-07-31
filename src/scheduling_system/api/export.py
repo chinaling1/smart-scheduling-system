@@ -3,9 +3,16 @@
 import csv
 import io
 import json
+from urllib.parse import quote
 from fastapi import APIRouter, Depends, HTTPException, UploadFile, File, Query
 from fastapi.responses import StreamingResponse
 from sqlalchemy.orm import Session
+
+
+def _content_disposition(filename: str) -> str:
+    """生成 Content-Disposition 头，兼容中文文件名"""
+    ascii_name = filename.encode("ascii", "replace").decode("ascii")
+    return f"attachment; filename=\"{ascii_name}\"; filename*=UTF-8''{quote(filename)}"
 
 from scheduling_system.models.database import get_db
 from scheduling_system.models.schemas import Teacher, Course, Classroom, SchoolClass, TeachingPlan, Schedule
@@ -140,7 +147,7 @@ def download_template(
     return StreamingResponse(
         iter([content]),
         media_type=media_type,
-        headers={"Content-Disposition": f'attachment; filename="{filename}"'},
+        headers={"Content-Disposition": _content_disposition(filename)},
     )
 
 
@@ -152,7 +159,7 @@ def download_teacher_template_csv():
     return StreamingResponse(
         iter([content]),
         media_type="text/csv",
-        headers={"Content-Disposition": f'attachment; filename="{filename}"'},
+        headers={"Content-Disposition": _content_disposition(filename)},
     )
 
 

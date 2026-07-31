@@ -4,6 +4,7 @@
 import os
 import sys
 from pathlib import Path
+from PyInstaller.utils.hooks import collect_submodules
 
 block_cipher = None
 
@@ -38,10 +39,7 @@ a = Analysis(
         'scheduling_system.api.scheduling',
         'scheduling_system.api.export',
         'scheduling_system.api.smart_import',
-        'openpyxl',
-        'openpyxl.styles',
-        'openpyxl.workbook',
-    ],
+    ] + collect_submodules('openpyxl'),
     hookspath=[],
     hooksconfig={},
     runtime_hooks=[],
