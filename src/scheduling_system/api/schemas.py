@@ -11,7 +11,7 @@ from datetime import datetime
 
 class TeacherBase(BaseModel):
     name: str = Field(..., max_length=50, description="姓名")
-    employee_id: str = Field(..., max_length=20, description="工号")
+    employee_id: Optional[str] = Field(None, max_length=20, description="工号（可选）")
     department: Optional[str] = Field(None, max_length=100, description="所属院系")
     title: Optional[str] = Field(None, max_length=50, description="职称")
     max_hours_per_day: int = Field(8, ge=1, le=24, description="每日最大课时")

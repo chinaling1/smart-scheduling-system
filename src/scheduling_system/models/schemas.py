@@ -21,7 +21,7 @@ class Teacher(Base):
 
     id = Column(Integer, primary_key=True, autoincrement=True)
     name = Column(String(50), nullable=False, comment="姓名")
-    employee_id = Column(String(20), unique=True, nullable=False, comment="工号")
+    employee_id = Column(String(20), unique=True, nullable=True, comment="工号（可选）")
     department = Column(String(100), nullable=True, comment="所属院系")
     title = Column(String(50), nullable=True, comment="职称")
     max_hours_per_day = Column(Integer, default=8, comment="每日最大课时")

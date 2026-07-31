@@ -107,9 +107,10 @@ function editTeacher(id) {
 
 async function saveTeacher() {
     const id = document.getElementById('teacher-id').value;
+    const empId = document.getElementById('teacher-employee-id').value.trim();
     const data = {
         name: document.getElementById('teacher-name').value,
-        employee_id: document.getElementById('teacher-employee-id').value,
+        employee_id: empId || null,
         department: document.getElementById('teacher-department').value || null,
         title: document.getElementById('teacher-title').value || null,
         max_hours_per_day: parseInt(document.getElementById('teacher-max-day').value),
@@ -486,19 +487,54 @@ function exportData(type) {
     window.open(urls[type], '_blank');
 }
 
-async function importTeachers() {
+async function smartImportData() {
     const fileInput = document.getElementById('import-file');
+    const entity = document.getElementById('import-entity').value;
+    const resultDiv = document.getElementById('import-result');
     if (!fileInput.files[0]) { showToast('请选择文件', 'error'); return; }
+
     const formData = new FormData();
     formData.append('file', fileInput.files[0]);
+    resultDiv.innerHTML = '<span style="color:var(--text-muted)">导入中...</span>';
+
     try {
-        const resp = await fetch(`${API}/export/import/teachers/csv`, { method: 'POST', body: formData });
+        const resp = await fetch(`${API}/export/import/${entity}`, { method: 'POST', body: formData });
         const data = await resp.json();
+        if (!resp.ok) {
+            resultDiv.innerHTML = `<span style="color:var(--danger)">导入失败: ${data.detail || JSON.stringify(data.detail)}</span>`;
+            showToast('导入失败', 'error');
+            return;
+        }
+        const errCount = data.errors?.length || 0;
+        resultDiv.innerHTML = `
+            <div style="color:var(--success);font-size:13px">
+                ✅ 成功导入 ${data.imported} 条 / 共 ${data.total_rows} 行
+                ${errCount > 0 ? `<br><span style="color:var(--warning)">⚠️ ${errCount} 行有误:</span>` : ''}
+            </div>
+            ${errCount > 0 ? `<div style="color:var(--danger);font-size:12px;margin-top:4px;max-height:100px;overflow-y:auto">${data.errors.map(e => `<div>${e}</div>`).join('')}</div>` : ''}
+        `;
         showToast(`导入成功: ${data.imported}条`, 'success');
-    } catch (e) { showToast('导入失败', 'error'); }
+        // 刷新仪表盘
+        loadDashboard();
+    } catch (e) {
+        resultDiv.innerHTML = `<span style="color:var(--danger)">导入失败: ${e.message}</span>`;
+        showToast('导入失败', 'error');
+    }
 }
 
-function downloadTemplate() { window.open(`${API}/export/template/teachers/csv`, '_blank'); }
+function downloadTpl(entity, fmt) {
+    window.open(`${API}/export/template/${entity}?fmt=${fmt}`, '_blank');
+}
+
+async function loadSampleData() {
+    if (!confirm('将加载示例数据（5名教师、6门课程、5间教室、3个班级、10条教学计划、40个时间段）。已有数据不会重复添加。继续？')) return;
+    try {
+        const resp = await fetchJSON(`${API}/export/sample-data`, { method: 'POST' });
+        const d = resp.details;
+        showToast(`加载成功: 教师${d.teachers} 课程${d.courses} 教室${d.classrooms} 班级${d.classes} 计划${d.teaching_plans} 时间段${d.timeslots}`, 'success');
+        loadDashboard();
+    } catch (e) { showToast('加载失败: ' + e.message, 'error'); }
+}
 
 // ─── 页面切换时自动加载数据 ───
 

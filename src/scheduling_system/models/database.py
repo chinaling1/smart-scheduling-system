@@ -44,10 +44,32 @@ def get_db():
 
 
 def init_db():
-    """创建所有数据表（如不存在）"""
+    """创建所有数据表（如不存在）并执行迁移"""
     # 确保导入模型以触发表注册
     from scheduling_system.models import schemas  # noqa: F401
     Base.metadata.create_all(bind=engine)
+    _migrate_db()
+
+
+def _migrate_db():
+    """轻量级数据库迁移：修复旧版 schema 兼容性问题"""
+    from sqlalchemy import text
+    with engine.connect() as conn:
+        # 检查 teachers 表是否存在
+        result = conn.execute(text("SELECT name FROM sqlite_master WHERE type='table' AND name='teachers'"))
+        if not result.fetchone():
+            return
+
+        # 检查 employee_id 列是否仍为 NOT NULL（旧版 schema）
+        cols = conn.execute(text("PRAGMA table_info(teachers)")).fetchall()
+        for col in cols:
+            if col[1] == "employee_id" and col[3] == 1:  # notnull=1
+                conn.execute(text("CREATE TABLE _teachers_new (id INTEGER PRIMARY KEY AUTOINCREMENT, name VARCHAR(50) NOT NULL, employee_id VARCHAR(20) UNIQUE, department VARCHAR(100), title VARCHAR(50), max_hours_per_day INTEGER DEFAULT 8, max_hours_per_week INTEGER DEFAULT 30, preferred_timeslots TEXT, unavailable_timeslots TEXT, created_at VARCHAR(30))"))
+                conn.execute(text("INSERT INTO _teachers_new SELECT id, name, employee_id, department, title, max_hours_per_day, max_hours_per_week, preferred_timeslots, unavailable_timeslots, created_at FROM teachers"))
+                conn.execute(text("DROP TABLE teachers"))
+                conn.execute(text("ALTER TABLE _teachers_new RENAME TO teachers"))
+                conn.commit()
+                break
 
 
 def reset_db():

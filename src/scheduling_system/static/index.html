@@ -219,20 +219,56 @@
         <!-- 导入导出 -->
         <div id="page-export" class="page">
             <h2 class="page-title">数据导入导出</h2>
+            
+            <!-- 快速操作 -->
+            <div class="export-card" style="margin-bottom:16px">
+                <h3>⚡ 快速开始</h3>
+                <p style="color:var(--text-muted);margin-bottom:12px">一键加载示例数据，立即体验系统功能</p>
+                <button class="btn btn-primary" onclick="loadSampleData()">🚀 加载示例数据</button>
+            </div>
+
             <div class="export-grid">
+                <!-- 导出 -->
                 <div class="export-card">
                     <h3>📤 导出数据</h3>
                     <button class="btn btn-outline" onclick="exportData('teachers')">导出教师CSV</button>
                     <button class="btn btn-outline" onclick="exportData('courses')">导出课程CSV</button>
                     <button class="btn btn-outline" onclick="exportData('schedule')">导出排课JSON</button>
                 </div>
+
+                <!-- 智能导入 -->
                 <div class="export-card">
-                    <h3>📥 导入数据</h3>
-                    <div class="import-area">
-                        <input type="file" id="import-file" accept=".csv">
-                        <button class="btn btn-primary" onclick="importTeachers()">导入教师CSV</button>
+                    <h3>📥 智能导入</h3>
+                    <p style="color:var(--text-muted);font-size:13px;margin-bottom:12px">支持 Excel(.xlsx) 和 CSV 格式，列名自动识别</p>
+                    <div class="form-group">
+                        <label>选择数据类型</label>
+                        <select id="import-entity">
+                            <option value="teachers">教师</option>
+                            <option value="courses">课程</option>
+                            <option value="classrooms">教室</option>
+                            <option value="classes">班级</option>
+                            <option value="teaching_plans">教学计划</option>
+                        </select>
                     </div>
-                    <button class="btn btn-outline" onclick="downloadTemplate()">下载教师模板</button>
+                    <div class="import-area">
+                        <input type="file" id="import-file" accept=".xlsx,.csv">
+                        <button class="btn btn-primary" onclick="smartImportData()">导入</button>
+                    </div>
+                    <div id="import-result" style="margin-top:8px"></div>
+                </div>
+
+                <!-- 模板下载 -->
+                <div class="export-card">
+                    <h3>📋 下载模板</h3>
+                    <p style="color:var(--text-muted);font-size:13px;margin-bottom:12px">下载含示例数据的模板文件</p>
+                    <div style="display:flex;flex-wrap:wrap;gap:6px">
+                        <button class="btn btn-outline btn-sm" onclick="downloadTpl('teachers','xlsx')">教师模板(Excel)</button>
+                        <button class="btn btn-outline btn-sm" onclick="downloadTpl('teachers','csv')">教师模板(CSV)</button>
+                        <button class="btn btn-outline btn-sm" onclick="downloadTpl('courses','xlsx')">课程模板</button>
+                        <button class="btn btn-outline btn-sm" onclick="downloadTpl('classrooms','xlsx')">教室模板</button>
+                        <button class="btn btn-outline btn-sm" onclick="downloadTpl('classes','xlsx')">班级模板</button>
+                        <button class="btn btn-outline btn-sm" onclick="downloadTpl('teaching_plans','xlsx')">教学计划模板</button>
+                    </div>
                 </div>
             </div>
         </div>
@@ -247,7 +283,7 @@
         <div class="modal-body">
             <input type="hidden" id="teacher-id">
             <div class="form-group"><label>姓名 *</label><input type="text" id="teacher-name" required></div>
-            <div class="form-group"><label>工号 *</label><input type="text" id="teacher-employee-id" required></div>
+            <div class="form-group"><label>工号</label><input type="text" id="teacher-employee-id" placeholder="可选"></div>
             <div class="form-group"><label>院系</label><input type="text" id="teacher-department"></div>
             <div class="form-group"><label>职称</label><input type="text" id="teacher-title"></div>
             <div class="form-row">

@@ -6,6 +6,9 @@ pydantic==2.7.1
 python-multipart==0.0.9
 jinja2==3.1.4
 
+# Excel 导入导出
+openpyxl==3.1.5
+
 # 打包
 pyinstaller==6.8.0
 

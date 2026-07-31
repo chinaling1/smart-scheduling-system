@@ -30,9 +30,10 @@ def get_teacher(teacher_id: int, db: Session = Depends(get_db)):
 @router.post("", response_model=TeacherResponse)
 def create_teacher(teacher: TeacherCreate, db: Session = Depends(get_db)):
     """创建教师"""
-    existing = db.query(Teacher).filter(Teacher.employee_id == teacher.employee_id).first()
-    if existing:
-        raise HTTPException(status_code=400, detail="工号已存在")
+    if teacher.employee_id:
+        existing = db.query(Teacher).filter(Teacher.employee_id == teacher.employee_id).first()
+        if existing:
+            raise HTTPException(status_code=400, detail="工号已存在")
     db_teacher = Teacher(**teacher.model_dump())
     db.add(db_teacher)
     db.commit()

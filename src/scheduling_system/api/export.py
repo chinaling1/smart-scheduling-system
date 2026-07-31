@@ -1,17 +1,22 @@
-"""数据导入导出 API — CSV/JSON 格式"""
+"""数据导入导出 API — Excel/CSV/JSON 格式，全实体智能导入"""
 
 import csv
 import io
 import json
-from fastapi import APIRouter, Depends, HTTPException, UploadFile, File
+from fastapi import APIRouter, Depends, HTTPException, UploadFile, File, Query
 from fastapi.responses import StreamingResponse
 from sqlalchemy.orm import Session
 
 from scheduling_system.models.database import get_db
-from scheduling_system.models.schemas import Teacher, Course, Classroom, SchoolClass, TeachingPlan, Timeslot, Schedule
+from scheduling_system.models.schemas import Teacher, Course, Classroom, SchoolClass, TeachingPlan, Schedule
+from scheduling_system.api.smart_import import smart_import, generate_template, load_sample_data, TEMPLATES
 
 router = APIRouter(prefix="/api/export", tags=["导入导出"])
 
+
+# ──────────────────────────────────────────────
+#  导出
+# ──────────────────────────────────────────────
 
 @router.get("/teachers/csv")
 def export_teachers_csv(db: Session = Depends(get_db)):
@@ -21,7 +26,7 @@ def export_teachers_csv(db: Session = Depends(get_db)):
     writer = csv.writer(output)
     writer.writerow(["ID", "姓名", "工号", "院系", "职称", "每日最大课时", "每周最大课时"])
     for t in teachers:
-        writer.writerow([t.id, t.name, t.employee_id, t.department, t.title, t.max_hours_per_day, t.max_hours_per_week])
+        writer.writerow([t.id, t.name, t.employee_id or "", t.department or "", t.title or "", t.max_hours_per_day, t.max_hours_per_week])
 
     output.seek(0)
     return StreamingResponse(
@@ -73,59 +78,95 @@ def export_schedule_json(db: Session = Depends(get_db)):
     return {"success": True, "data": result}
 
 
-@router.post("/import/teachers/csv")
-async def import_teachers_csv(file: UploadFile = File(...), db: Session = Depends(get_db)):
-    """导入教师数据（CSV）"""
-    if not file.filename.endswith(".csv"):
-        raise HTTPException(status_code=400, detail="请上传CSV文件")
+# ──────────────────────────────────────────────
+#  智能导入（Excel / CSV）
+# ──────────────────────────────────────────────
+
+@router.post("/import/{entity}")
+async def import_entity(
+    entity: str,
+    file: UploadFile = File(...),
+    db: Session = Depends(get_db),
+):
+    """智能导入 — 支持 Excel(.xlsx) 和 CSV 格式
+
+    支持的实体类型: teachers, courses, classrooms, classes, teaching_plans
+
+    列名自动匹配，无需严格按照模板格式。
+    教学计划支持按名称引用教师、课程、班级。
+    """
+    if entity not in TEMPLATES:
+        raise HTTPException(status_code=400, detail=f"不支持的实体类型: {entity}，可选: {', '.join(TEMPLATES.keys())}")
 
     content = await file.read()
-    text = content.decode("utf-8-sig")
-    reader = csv.DictReader(io.StringIO(text))
+    result = smart_import(content, file.filename or "", entity, db)
 
-    count = 0
-    errors = []
-    for i, row in enumerate(reader, start=2):
-        try:
-            employee_id = row.get("工号", "").strip()
-            name = row.get("姓名", "").strip()
-            if not employee_id or not name:
-                continue
-            existing = db.query(Teacher).filter(Teacher.employee_id == employee_id).first()
-            if existing:
-                existing.name = name
-                existing.department = row.get("院系", "").strip() or None
-                existing.title = row.get("职称", "").strip() or None
-            else:
-                teacher = Teacher(
-                    name=name,
-                    employee_id=employee_id,
-                    department=row.get("院系", "").strip() or None,
-                    title=row.get("职称", "").strip() or None,
-                    max_hours_per_day=int(row.get("每日最大课时", 8)),
-                    max_hours_per_week=int(row.get("每周最大课时", 30)),
-                )
-                db.add(teacher)
-            count += 1
-        except Exception as e:
-            errors.append(f"第{i}行: {str(e)}")
+    if not result["success"]:
+        raise HTTPException(status_code=400, detail=result["errors"])
 
-    db.commit()
-    return {"success": True, "imported": count, "errors": errors}
+    return result
 
 
-@router.get("/template/teachers/csv")
-def download_teacher_template():
-    """下载教师导入模板"""
-    output = io.StringIO()
-    writer = csv.writer(output)
-    writer.writerow(["姓名", "工号", "院系", "职称", "每日最大课时", "每周最大课时"])
-    writer.writerow(["张老师", "T001", "计算机系", "教授", "6", "20"])
-    writer.writerow(["李老师", "T002", "数学系", "副教授", "8", "24"])
+# 兼容旧版 API
+@router.post("/import/teachers/csv")
+async def import_teachers_csv(file: UploadFile = File(...), db: Session = Depends(get_db)):
+    """导入教师数据（CSV）— 兼容旧版"""
+    content = await file.read()
+    result = smart_import(content, file.filename or "teachers.csv", "teachers", db)
+    if not result["success"]:
+        raise HTTPException(status_code=400, detail=result["errors"])
+    return result
 
-    output.seek(0)
+
+# ──────────────────────────────────────────────
+#  模板下载
+# ──────────────────────────────────────────────
+
+@router.get("/template/{entity}")
+def download_template(
+    entity: str,
+    fmt: str = Query("xlsx", description="格式: xlsx 或 csv"),
+):
+    """下载导入模板（Excel 或 CSV 格式）"""
+    if entity not in TEMPLATES:
+        raise HTTPException(status_code=400, detail=f"不支持的实体类型: {entity}")
+
+    try:
+        content, filename = generate_template(entity, fmt)
+    except Exception as e:
+        raise HTTPException(status_code=500, detail=str(e))
+
+    media_type = "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" if fmt == "xlsx" else "text/csv"
     return StreamingResponse(
-        iter([output.getvalue()]),
-        media_type="text/csv",
-        headers={"Content-Disposition": "attachment; filename=teacher_template.csv"},
+        iter([content]),
+        media_type=media_type,
+        headers={"Content-Disposition": f'attachment; filename="{filename}"'},
     )
+
+
+# 兼容旧版 API
+@router.get("/template/teachers/csv")
+def download_teacher_template_csv():
+    """下载教师导入模板（CSV）— 兼容旧版"""
+    content, filename = generate_template("teachers", "csv")
+    return StreamingResponse(
+        iter([content]),
+        media_type="text/csv",
+        headers={"Content-Disposition": f'attachment; filename="{filename}"'},
+    )
+
+
+# ──────────────────────────────────────────────
+#  一键加载示例数据
+# ──────────────────────────────────────────────
+
+@router.post("/sample-data")
+def load_sample_data_api(db: Session = Depends(get_db)):
+    """一键加载示例数据 — 方便用户快速体验系统"""
+    results = load_sample_data(db)
+    total = sum(results.values())
+    return {
+        "success": True,
+        "message": f"已加载 {total} 条示例数据",
+        "details": results,
+    }
