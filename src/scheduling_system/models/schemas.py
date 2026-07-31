@@ -25,8 +25,6 @@ class Teacher(Base):
     department = Column(String(100), nullable=True, comment="所属院系")
     title = Column(String(50), nullable=True, comment="职称")
     subjects = Column(Text, nullable=True, comment="可授科目JSON数组，空表示不限")
-    max_hours_per_day = Column(Integer, default=8, comment="每日最大课时")
-    max_hours_per_week = Column(Integer, default=30, comment="每周最大课时")
     preferred_timeslots = Column(Text, nullable=True, comment="偏好时间段JSON")
     unavailable_timeslots = Column(Text, nullable=True, comment="不可用时间段JSON")
     unavailable_days = Column(Text, nullable=True, comment="不可排课星期JSON数组，如[1,3]表示周一周三不排")
@@ -53,8 +51,7 @@ class Course(Base):
 
     id = Column(Integer, primary_key=True, autoincrement=True)
     name = Column(String(100), nullable=False, comment="课程名称")
-    code = Column(String(30), unique=True, nullable=False, comment="课程代码")
-    subject = Column(String(50), nullable=True, comment="所属学科，如 数学/计算机/外语")
+    code = Column(String(30), unique=True, nullable=True, comment="课程代码（可选）")
     credit_hours = Column(Integer, default=2, comment="学分学时")
     course_type = Column(String(20), default="必修", comment="课程类型: 必修/选修/实验")
     color = Column(String(7), default="#4A90D9", comment="课表显示颜色")

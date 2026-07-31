@@ -249,8 +249,6 @@ def build_context_from_db(db_session) -> SchedulingContext:
             t.id: {
                 "id": t.id,
                 "name": t.name,
-                "max_hours_per_day": t.max_hours_per_day,
-                "max_hours_per_week": t.max_hours_per_week,
                 "preferred_timeslots": t.get_preferred(),
                 "unavailable_timeslots": t.get_unavailable(),
                 "unavailable_days": t.get_unavailable_days(),
@@ -271,7 +269,6 @@ def build_context_from_db(db_session) -> SchedulingContext:
                 "id": c.id,
                 "name": c.name,
                 "code": c.code,
-                "subject": c.subject,
                 "color": c.color,
             }
             for c in courses

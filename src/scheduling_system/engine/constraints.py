@@ -46,10 +46,10 @@ class SchedulingContext:
     def _build_indexes(self):
         """构建查找索引"""
         for tid, teacher in self.teachers.items():
-            self._teacher_unavailable[tid] = set(teacher.get("unavailable_timeslots", []))
-            self._teacher_preferred[tid] = set(teacher.get("preferred_timeslots", []))
-            self._teacher_unavailable_days[tid] = set(teacher.get("unavailable_days", []))
-            self._teacher_subjects[tid] = set(teacher.get("subjects", []))
+            self._teacher_unavailable[tid] = set(teacher.get("unavailable_timeslots") or [])
+            self._teacher_preferred[tid] = set(teacher.get("preferred_timeslots") or [])
+            self._teacher_unavailable_days[tid] = set(teacher.get("unavailable_days") or [])
+            self._teacher_subjects[tid] = set(teacher.get("subjects") or [])
 
         for room in self.classrooms:
             rtype = room.get("room_type", "普通")
@@ -68,21 +68,22 @@ class SchedulingContext:
         return timeslot_id in self._teacher_preferred.get(teacher_id, set())
 
     def is_teacher_qualified(self, teacher_id: int, course_id: int) -> bool:
-        """教师是否有资格教授该课程（科目匹配）
+        """教师是否有资格教授该课程（课程名称匹配教师科目）
 
+        课程即学科，课程名称本身即为学科名称。
         如果教师未设置科目限制，则默认有资格。
-        如果教师设置了科目，则课程的 subject 必须在教师科目列表中。
+        如果教师设置了科目，则课程名称必须与教师科目列表中的某一项匹配
+        （精确匹配或包含关系）。
         """
         subjects = self._teacher_subjects.get(teacher_id, set())
         if not subjects:
             return True  # 未设置科目限制，默认有资格
         course = self.courses.get(course_id, {})
-        course_subject = course.get("subject", "")
-        if not course_subject:
-            # 课程未设置学科，尝试用课程名称匹配
-            course_name = course.get("name", "")
-            return any(s in course_name or course_name in s for s in subjects)
-        return course_subject in subjects
+        course_name = course.get("name", "")
+        if not course_name:
+            return False
+        # 课程名称与教师科目进行匹配（精确匹配或包含）
+        return any(s == course_name or s in course_name or course_name in s for s in subjects)
 
     def get_rooms_by_type(self, room_type: str) -> List[int]:
         """按类型获取教室列表"""
@@ -299,33 +300,6 @@ class ConstraintChecker:
                         description=f"计划{plan_id}课程集中在同一天",
                         penalty=self.SOFT_PENALTIES["course_distribution"],
                     ))
-
-        # 3. 教师每日课时超限
-        teacher_daily = {}  # (teacher_id, day) -> count
-        for plan_id, entries in plan_timeslots.items():
-            plan = self._find_plan(plan_id)
-            if not plan:
-                continue
-            teacher_id = plan["teacher_id"]
-            for ts_id, _ in entries:
-                if ts_id in ts_map:
-                    day = ts_map[ts_id]["day_of_week"]
-                    key = (teacher_id, day)
-                    teacher_daily[key] = teacher_daily.get(key, 0) + 1
-
-        for (teacher_id, day), count in teacher_daily.items():
-            teacher = self.ctx.teachers.get(teacher_id, {})
-            max_hours = teacher.get("max_hours_per_day", 8)
-            if count > max_hours:
-                violations.append(ConstraintViolation(
-                    constraint_name="daily_overload",
-                    constraint_type="soft",
-                    entity_type="teacher",
-                    entity_id=teacher_id,
-                    timeslot_id=0,
-                    description=f"教师{teacher_id}在第{day}天课时{count}超过上限{max_hours}",
-                    penalty=self.SOFT_PENALTIES["daily_overload"],
-                ))
 
         return violations
 

@@ -1,7 +1,37 @@
-/* 智能排课系统 — 前端应用逻辑 */
+/* 智能排课系统 — 前端应用逻辑 v2.0 */
 
 const API = '/api';
 let schedulingPollTimer = null;
+
+// 预定义科目列表（用户只能从列表中选择）
+const PREDEFINED_SUBJECTS = [
+    '语文', '数学', '英语', '物理', '化学', '生物',
+    '历史', '地理', '政治', '体育', '音乐', '美术',
+    '计算机', 'Python', '数据库', '数据结构', '人工智能',
+    '法律', '心理学', '经济学', '管理学', '统计学',
+    '通用技术', '综合实践', '劳动教育'
+];
+
+// ─── 科目标签选择 ───
+
+function renderSubjectTags(selected = []) {
+    const container = document.getElementById('teacher-subjects-tags');
+    if (!container) return;
+    container.innerHTML = '';
+    PREDEFINED_SUBJECTS.forEach(subj => {
+        const tag = document.createElement('span');
+        tag.className = 'subject-tag' + (selected.includes(subj) ? ' selected' : '');
+        tag.textContent = subj;
+        tag.dataset.value = subj;
+        tag.onclick = () => tag.classList.toggle('selected');
+        container.appendChild(tag);
+    });
+}
+
+function getSelectedSubjects() {
+    return Array.from(document.querySelectorAll('#teacher-subjects-tags .subject-tag.selected'))
+        .map(t => t.dataset.value);
+}
 
 // ─── 工具函数 ───
 
@@ -20,13 +50,11 @@ function showToast(msg, type = 'info') {
     setTimeout(() => { toast.style.display = 'none'; }, 3000);
 }
 
-// 将星期数字转换为中文标签 (1=周一, 2=周二, ..., 7=周日)
 function dayLabel(num) {
     const days = ['', '周一', '周二', '周三', '周四', '周五', '周六', '周日'];
     return days[num] || '-';
 }
 
-// 安全解析 JSON 数组字符串（后端 subjects / unavailable_days 字段以 JSON 字符串存储）
 function parseJSONArr(val) {
     if (Array.isArray(val)) return val;
     if (typeof val === 'string' && val.trim()) {
@@ -36,13 +64,11 @@ function parseJSONArr(val) {
     return [];
 }
 
-// 格式化可授科目用于表格展示
 function formatSubjects(val) {
     const arr = parseJSONArr(val);
-    return arr.length ? arr.join('、') : '-';
+    return arr.length ? arr.join('、') : '不限';
 }
 
-// 格式化不排课星期用于表格展示
 function formatUnavailableDays(val) {
     const arr = parseJSONArr(val);
     return arr.length ? arr.map(dayLabel).join('、') : '-';
@@ -93,13 +119,12 @@ async function loadTeachers() {
         const tbody = document.getElementById('teachers-tbody');
         tbody.innerHTML = teachers.map(t => `
             <tr>
-                <td>${t.id}</td><td>${t.name}</td><td>${t.employee_id}</td>
+                <td>${t.id}</td><td>${t.name}</td><td>${t.employee_id || '-'}</td>
                 <td>${t.department || '-'}</td><td>${t.title || '-'}</td>
                 <td>${formatSubjects(t.subjects)}</td>
                 <td>${formatUnavailableDays(t.unavailable_days)}</td>
-                <td>${t.max_hours_per_day}</td><td>${t.max_hours_per_week}</td>
                 <td><button class="btn btn-sm btn-outline" onclick="editTeacher(${t.id})">编辑</button> <button class="btn btn-sm btn-danger" onclick="deleteTeacher(${t.id})">删除</button></td>
-            </tr>`).join('') || '<tr><td colspan="10" class="empty-hint">暂无数据</td></tr>';
+            </tr>`).join('') || '<tr><td colspan="8" class="empty-hint">暂无数据</td></tr>';
     } catch (e) { showToast('加载失败: ' + e.message, 'error'); }
 }
 
@@ -107,6 +132,12 @@ function openModal(id) {
     document.getElementById('modal-overlay').style.display = 'flex';
     document.getElementById(id).style.display = 'flex';
     if (id === 'plan-modal') loadPlanOptions();
+    if (id === 'teacher-modal') {
+        document.getElementById('teacher-id').value = '';
+        document.getElementById('teacher-modal-title').textContent = '添加教师';
+        renderSubjectTags([]);
+        document.querySelectorAll('#teacher-unavailable-days input[type="checkbox"]').forEach(cb => cb.checked = false);
+    }
 }
 
 function closeModal(id) {
@@ -125,14 +156,10 @@ function editTeacher(id) {
     fetchJSON(`${API}/teachers/${id}`).then(t => {
         document.getElementById('teacher-id').value = t.id;
         document.getElementById('teacher-name').value = t.name;
-        document.getElementById('teacher-employee-id').value = t.employee_id;
+        document.getElementById('teacher-employee-id').value = t.employee_id || '';
         document.getElementById('teacher-department').value = t.department || '';
         document.getElementById('teacher-title').value = t.title || '';
-        document.getElementById('teacher-max-day').value = t.max_hours_per_day;
-        document.getElementById('teacher-max-week').value = t.max_hours_per_week;
-        // 可授科目：JSON 数组字符串 → 逗号分隔文本
-        document.getElementById('teacher-subjects').value = parseJSONArr(t.subjects).join(',');
-        // 不排课星期：JSON 数组字符串 → 勾选对应复选框
+        renderSubjectTags(parseJSONArr(t.subjects));
         const unavailDays = parseJSONArr(t.unavailable_days);
         document.querySelectorAll('#teacher-unavailable-days input[type="checkbox"]').forEach(cb => {
             cb.checked = unavailDays.includes(parseInt(cb.value));
@@ -145,10 +172,7 @@ function editTeacher(id) {
 async function saveTeacher() {
     const id = document.getElementById('teacher-id').value;
     const empId = document.getElementById('teacher-employee-id').value.trim();
-    // 可授科目：逗号分隔文本 → JSON 数组字符串
-    const subjectsArr = document.getElementById('teacher-subjects').value
-        .split(',').map(s => s.trim()).filter(s => s);
-    // 不排课星期：复选框 → JSON 数组字符串（day 数字）
+    const subjectsArr = getSelectedSubjects();
     const unavailDays = Array.from(document.querySelectorAll('#teacher-unavailable-days input[type="checkbox"]:checked'))
         .map(cb => parseInt(cb.value));
     const data = {
@@ -156,10 +180,8 @@ async function saveTeacher() {
         employee_id: empId || null,
         department: document.getElementById('teacher-department').value || null,
         title: document.getElementById('teacher-title').value || null,
-        max_hours_per_day: parseInt(document.getElementById('teacher-max-day').value),
-        max_hours_per_week: parseInt(document.getElementById('teacher-max-week').value),
-        subjects: JSON.stringify(subjectsArr),
-        unavailable_days: JSON.stringify(unavailDays),
+        subjects: subjectsArr.length ? JSON.stringify(subjectsArr) : null,
+        unavailable_days: unavailDays.length ? JSON.stringify(unavailDays) : null,
     };
     try {
         if (id) await fetchJSON(`${API}/teachers/${id}`, { method: 'PUT', headers: {'Content-Type':'application/json'}, body: JSON.stringify(data) });
@@ -182,11 +204,10 @@ async function loadCourses() {
     try {
         const courses = await fetchJSON(`${API}/courses`);
         document.getElementById('courses-tbody').innerHTML = courses.map(c => `
-            <tr><td>${c.id}</td><td>${c.name}</td><td>${c.code}</td>
+            <tr><td>${c.id}</td><td>${c.name}</td><td>${c.code || '-'}</td>
             <td>${c.credit_hours}</td><td>${c.course_type}</td>
-            <td>${c.subject || '-'}</td>
             <td><span style="display:inline-block;width:16px;height:16px;background:${c.color};border-radius:3px;vertical-align:middle"></span> ${c.color}</td>
-            <td><button class="btn btn-sm btn-outline" onclick="editCourse(${c.id})">编辑</button> <button class="btn btn-sm btn-danger" onclick="deleteEntity('courses',${c.id})">删除</button></td></tr>`).join('') || '<tr><td colspan="8" class="empty-hint">暂无数据</td></tr>';
+            <td><button class="btn btn-sm btn-outline" onclick="editCourse(${c.id})">编辑</button> <button class="btn btn-sm btn-danger" onclick="deleteEntity('courses',${c.id})">删除</button></td></tr>`).join('') || '<tr><td colspan="7" class="empty-hint">暂无数据</td></tr>';
     } catch (e) { showToast('加载失败', 'error'); }
 }
 
@@ -194,11 +215,10 @@ function editCourse(id) {
     fetchJSON(`${API}/courses/${id}`).then(c => {
         document.getElementById('course-id').value = c.id;
         document.getElementById('course-name').value = c.name;
-        document.getElementById('course-code').value = c.code;
+        document.getElementById('course-code').value = c.code || '';
         document.getElementById('course-credit').value = c.credit_hours;
         document.getElementById('course-type').value = c.course_type;
         document.getElementById('course-color').value = c.color;
-        document.getElementById('course-subject').value = c.subject || '';
         document.getElementById('course-modal-title').textContent = '编辑课程';
         openModal('course-modal');
     });
@@ -206,13 +226,13 @@ function editCourse(id) {
 
 async function saveCourse() {
     const id = document.getElementById('course-id').value;
+    const codeVal = document.getElementById('course-code').value.trim();
     const data = {
         name: document.getElementById('course-name').value,
-        code: document.getElementById('course-code').value,
+        code: codeVal || null,
         credit_hours: parseInt(document.getElementById('course-credit').value),
         course_type: document.getElementById('course-type').value,
         color: document.getElementById('course-color').value,
-        subject: document.getElementById('course-subject').value || null,
     };
     try {
         if (id) await fetchJSON(`${API}/courses/${id}`, { method: 'PUT', headers: {'Content-Type':'application/json'}, body: JSON.stringify(data) });
@@ -301,7 +321,7 @@ async function saveClass() {
 
 async function deleteEntity(endpoint, id) {
     if (!confirm('确认删除?')) return;
-    try { await fetchJSON(`${API}/${endpoint}/${id}`, { method: 'DELETE' }); showToast('删除成功', 'success'); 
+    try { await fetchJSON(`${API}/${endpoint}/${id}`, { method: 'DELETE' }); showToast('删除成功', 'success');
         if (endpoint === 'courses') loadCourses();
         if (endpoint === 'classrooms') loadClassrooms();
         if (endpoint === 'classes') loadClasses();
@@ -390,9 +410,19 @@ async function loadTimeslots() {
     } catch (e) { showToast('加载失败', 'error'); }
 }
 
-async function initDefaultTimeslots() {
-    try { const r = await fetchJSON(`${API}/timeslots/init-default`, { method: 'POST' }); showToast(r.message, 'success'); loadTimeslots(); }
-    catch (e) { showToast('初始化失败: ' + e.message, 'error'); }
+async function initCustomTimeslots() {
+    const days = parseInt(document.getElementById('ts-days').value);
+    const periods = parseInt(document.getElementById('ts-periods').value);
+    const morning = parseInt(document.getElementById('ts-morning').value);
+    if (!confirm(`将清空现有时间段并重新初始化（${days}天，每天${periods}节）。继续？`)) return;
+    try {
+        const body = { days: Array.from({length: days}, (_, i) => i + 1), periods_per_day: periods, morning_count: morning };
+        const r = await fetchJSON(`${API}/timeslots/init-custom`, {
+            method: 'POST', headers: {'Content-Type':'application/json'}, body: JSON.stringify(body)
+        });
+        showToast(r.message, 'success');
+        loadTimeslots();
+    } catch (e) { showToast('初始化失败: ' + e.message, 'error'); }
 }
 
 async function toggleTimeslot(id) {
@@ -407,6 +437,11 @@ async function deleteTimeslot(id) {
 }
 
 // ─── 智能排课 ───
+
+function toggleAdvancedConfig() {
+    const panel = document.getElementById('advanced-config');
+    panel.style.display = panel.style.display === 'none' ? 'block' : 'none';
+}
 
 async function triggerScheduling() {
     const data = {
@@ -480,7 +515,6 @@ async function loadTimetable() {
     const view = document.getElementById('timetable-view').value;
     const entitySelect = document.getElementById('timetable-entity');
     
-    // 加载实体选项
     try {
         let entities = [];
         if (view === 'class') entities = await fetchJSON(`${API}/classes`);
@@ -502,26 +536,33 @@ async function loadTimetable() {
 
 function renderTimetable(timetable) {
     const days = ['', '周一', '周二', '周三', '周四', '周五', '周六', '周日'];
-    const maxPeriod = 12;
+    // 动态检测最大星期和节次
+    const daySet = new Set();
+    const periodSet = new Set();
+    timetable.forEach(item => {
+        if (item.day_of_week > 0) daySet.add(item.day_of_week);
+        if (item.period > 0) periodSet.add(item.period);
+    });
+    const activeDays = daySet.size > 0 ? [...daySet].sort() : [1, 2, 3, 4, 5];
+    const maxPeriod = periodSet.size > 0 ? Math.max(...periodSet) : 8;
     const grid = {};
     timetable.forEach(item => {
-        const key = `${item.day_of_week}-${item.period}`;
-        grid[key] = item;
+        grid[`${item.day_of_week}-${item.period}`] = item;
     });
 
     let html = '<table class="timetable-grid"><thead><tr><th>节次</th>';
-    for (let d = 1; d <= 5; d++) html += `<th>${days[d]}</th>`;
+    activeDays.forEach(d => html += `<th>${days[d]}</th>`);
     html += '</tr></thead><tbody>';
     for (let p = 1; p <= maxPeriod; p++) {
         html += `<tr><td style="text-align:center;font-weight:600">第${p}节</td>`;
-        for (let d = 1; d <= 5; d++) {
+        activeDays.forEach(d => {
             const item = grid[`${d}-${p}`];
             if (item) {
                 html += `<td><div class="timetable-cell" style="background:${item.course_color}" title="${item.teacher_name} / ${item.classroom_name}">
                     <div class="course-name">${item.course_name}</div>
                     <div class="course-info">${item.teacher_name}<br>${item.classroom_name || ''}</div></div></td>`;
             } else html += '<td></td>';
-        }
+        });
         html += '</tr>';
     }
     html += '</tbody></table>';
@@ -533,6 +574,22 @@ function renderTimetable(timetable) {
 function exportData(type) {
     const urls = { teachers: `${API}/export/teachers/csv`, courses: `${API}/export/courses/csv`, schedule: `${API}/export/schedule/json` };
     window.open(urls[type], '_blank');
+}
+
+function exportExcel(type) {
+    const urls = {
+        schedule: `${API}/export/schedule/excel`,
+        teachers: `${API}/export/teachers/excel`,
+        courses: `${API}/export/courses/excel`,
+    };
+    window.open(urls[type], '_blank');
+}
+
+function exportCurrentTimetable() {
+    const view = document.getElementById('timetable-view').value;
+    const entityId = document.getElementById('timetable-entity').value;
+    if (!entityId) { showToast('请先选择查看对象', 'error'); return; }
+    window.open(`${API}/export/schedule/excel?view=${view}&entity_id=${entityId}`, '_blank');
 }
 
 async function smartImportData() {
@@ -562,7 +619,39 @@ async function smartImportData() {
             ${errCount > 0 ? `<div style="color:var(--danger);font-size:12px;margin-top:4px;max-height:100px;overflow-y:auto">${data.errors.map(e => `<div>${e}</div>`).join('')}</div>` : ''}
         `;
         showToast(`导入成功: ${data.imported}条`, 'success');
-        // 刷新仪表盘
+        loadDashboard();
+    } catch (e) {
+        resultDiv.innerHTML = `<span style="color:var(--danger)">导入失败: ${e.message}</span>`;
+        showToast('导入失败', 'error');
+    }
+}
+
+async function importOldTimetable() {
+    const fileInput = document.getElementById('timetable-file');
+    const className = document.getElementById('timetable-class-name').value.trim() || '导入班级';
+    const resultDiv = document.getElementById('timetable-import-result');
+    if (!fileInput.files[0]) { showToast('请选择Excel文件', 'error'); return; }
+
+    const formData = new FormData();
+    formData.append('file', fileInput.files[0]);
+    resultDiv.innerHTML = '<span style="color:var(--text-muted)">导入中...</span>';
+
+    try {
+        const resp = await fetch(`${API}/export/import-timetable?class_name=${encodeURIComponent(className)}`, { method: 'POST', body: formData });
+        const data = await resp.json();
+        if (!resp.ok) {
+            resultDiv.innerHTML = `<span style="color:var(--danger)">导入失败: ${data.detail || JSON.stringify(data.detail)}</span>`;
+            showToast('导入失败', 'error');
+            return;
+        }
+        const d = data.details || {};
+        resultDiv.innerHTML = `
+            <div style="color:var(--success);font-size:13px">
+                ✅ 导入成功！共解析 ${data.imported} 个课程安排<br>
+                新增: 教师${d.teachers || 0} / 课程${d.courses || 0} / 教室${d.classrooms || 0} / 计划${d.plans || 0} / 排课${d.schedules || 0}
+            </div>
+        `;
+        showToast(`旧课表导入成功: ${data.imported}条`, 'success');
         loadDashboard();
     } catch (e) {
         resultDiv.innerHTML = `<span style="color:var(--danger)">导入失败: ${e.message}</span>`;
@@ -600,6 +689,7 @@ navigateTo = function(page) {
 // ─── 初始化 ───
 
 window.addEventListener('DOMContentLoaded', () => {
+    renderSubjectTags([]);
     loadDashboard();
     // 重置模态框标题
     document.querySelectorAll('.modal').forEach(m => {

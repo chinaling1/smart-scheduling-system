@@ -40,8 +40,6 @@ def test_create_teacher():
             employee_id="T001",
             department="计算机系",
             title="教授",
-            max_hours_per_day=6,
-            max_hours_per_week=20,
         )
         session.add(teacher)
         session.commit()

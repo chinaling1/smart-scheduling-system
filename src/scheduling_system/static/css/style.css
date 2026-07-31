@@ -83,6 +83,18 @@ body { font-family: 'Segoe UI', 'Microsoft YaHei', sans-serif; background: var(-
 .form-row .form-group { flex: 1; }
 .form-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(200px, 1fr)); gap: 16px; }
 
+/* ─── 科目标签选择 ─── */
+.subject-tags-container { display: flex; flex-wrap: wrap; gap: 8px; padding: 10px; border: 1px solid var(--border); border-radius: var(--radius-sm); background: #fafbfc; min-height: 50px; }
+.subject-tag { display: inline-flex; align-items: center; padding: 5px 14px; border-radius: 20px; font-size: 13px; cursor: pointer; transition: all 0.2s; border: 1px solid var(--border); background: var(--surface); color: var(--text-muted); user-select: none; }
+.subject-tag:hover { border-color: var(--primary); color: var(--primary); }
+.subject-tag.selected { background: var(--primary); color: #fff; border-color: var(--primary-dark); }
+.subject-tag.selected:hover { background: var(--primary-dark); }
+
+/* ─── 时间段初始化面板 ─── */
+.timeslot-init-panel { margin-bottom: 0; }
+.timeslot-init-card { background: var(--surface); border-radius: var(--radius); padding: 20px; box-shadow: var(--shadow); }
+.timeslot-init-card h3 { font-size: 16px; margin-bottom: 16px; }
+
 /* ─── 模态框 ─── */
 .modal-overlay { position: fixed; top: 0; left: 0; right: 0; bottom: 0; background: rgba(0,0,0,0.5); display: flex; align-items: center; justify-content: center; z-index: 1000; }
 .modal { background: var(--surface); border-radius: var(--radius); width: 500px; max-width: 90%; max-height: 85vh; overflow-y: auto; box-shadow: var(--shadow-lg); display: flex; flex-direction: column; }
@@ -109,7 +121,7 @@ body { font-family: 'Segoe UI', 'Microsoft YaHei', sans-serif; background: var(-
 .result-stat-item .label { font-size: 12px; color: var(--text-muted); }
 
 /* ─── 课表 ─── */
-.timetable-controls { display: flex; gap: 12px; }
+.timetable-controls { display: flex; gap: 12px; align-items: center; }
 .timetable-controls select { padding: 8px 12px; border: 1px solid var(--border); border-radius: var(--radius-sm); font-size: 14px; }
 .timetable-container { background: var(--surface); border-radius: var(--radius); padding: 20px; box-shadow: var(--shadow); overflow-x: auto; }
 .timetable-grid { width: 100%; border-collapse: collapse; min-width: 800px; }

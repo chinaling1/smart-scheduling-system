@@ -37,8 +37,8 @@ def _make_test_context():
             {"id": 3, "name": "C301", "capacity": 40, "room_type": "实验室"},
         ],
         teachers={
-            201: {"id": 201, "name": "张老师", "max_hours_per_day": 6, "max_hours_per_week": 20, "preferred_timeslots": [1, 2, 4], "unavailable_timeslots": [6]},
-            202: {"id": 202, "name": "李老师", "max_hours_per_day": 8, "max_hours_per_week": 24, "preferred_timeslots": [3, 5, 7], "unavailable_timeslots": []},
+            201: {"id": 201, "name": "张老师", "preferred_timeslots": [1, 2, 4], "unavailable_timeslots": [6]},
+            202: {"id": 202, "name": "李老师", "preferred_timeslots": [3, 5, 7], "unavailable_timeslots": []},
         },
         classes={
             301: {"id": 301, "name": "计算机2301", "student_count": 45},

@@ -23,10 +23,10 @@
             <a href="#" class="nav-item" data-page="timeslots">⏰ 时间段</a>
             <a href="#" class="nav-item" data-page="scheduling">⚙️ 智能排课</a>
             <a href="#" class="nav-item" data-page="timetable">📅 课表查看</a>
-            <a href="#" class="nav-item" data-page="export">📥 数据导入导出</a>
+            <a href="#" class="nav-item" data-page="export">📥 导入导出</a>
         </nav>
         <div class="sidebar-footer">
-            <span class="version">v1.0.0</span>
+            <span class="version">v2.0.0</span>
         </div>
     </aside>
 
@@ -75,7 +75,7 @@
             </div>
             <div class="table-container">
                 <table class="data-table">
-                    <thead><tr><th>ID</th><th>姓名</th><th>工号</th><th>院系</th><th>职称</th><th>可授科目</th><th>不排课星期</th><th>日课时上限</th><th>周课时上限</th><th>操作</th></tr></thead>
+                    <thead><tr><th>ID</th><th>姓名</th><th>工号</th><th>院系</th><th>职称</th><th>可授科目</th><th>不排课星期</th><th>操作</th></tr></thead>
                     <tbody id="teachers-tbody"></tbody>
                 </table>
             </div>
@@ -89,7 +89,7 @@
             </div>
             <div class="table-container">
                 <table class="data-table">
-                    <thead><tr><th>ID</th><th>课程名称</th><th>课程代码</th><th>学分</th><th>类型</th><th>所属学科</th><th>颜色</th><th>操作</th></tr></thead>
+                    <thead><tr><th>ID</th><th>课程名称</th><th>课程代码</th><th>学分</th><th>类型</th><th>颜色</th><th>操作</th></tr></thead>
                     <tbody id="courses-tbody"></tbody>
                 </table>
             </div>
@@ -141,9 +141,43 @@
         <div id="page-timeslots" class="page">
             <div class="page-header">
                 <h2 class="page-title">时间段管理</h2>
-                <button class="btn btn-primary" onclick="initDefaultTimeslots()">⚡ 初始化默认时间段</button>
             </div>
-            <div class="table-container">
+            <!-- 快速初始化面板 -->
+            <div class="timeslot-init-panel">
+                <div class="timeslot-init-card">
+                    <h3>⚡ 快速初始化</h3>
+                    <div class="form-row" style="align-items:flex-end">
+                        <div class="form-group">
+                            <label>排课天数</label>
+                            <select id="ts-days">
+                                <option value="5">周一至周五（5天）</option>
+                                <option value="6">周一至周六（6天）</option>
+                                <option value="7">周一至周日（7天）</option>
+                            </select>
+                        </div>
+                        <div class="form-group">
+                            <label>每天节次</label>
+                            <select id="ts-periods">
+                                <option value="8">8节</option>
+                                <option value="10">10节</option>
+                                <option value="12">12节</option>
+                            </select>
+                        </div>
+                        <div class="form-group">
+                            <label>上午节次</label>
+                            <select id="ts-morning">
+                                <option value="4">4节</option>
+                                <option value="5">5节</option>
+                                <option value="3">3节</option>
+                            </select>
+                        </div>
+                        <div class="form-group" style="flex:0 0 auto">
+                            <button class="btn btn-primary" onclick="initCustomTimeslots()">⚡ 初始化</button>
+                        </div>
+                    </div>
+                </div>
+            </div>
+            <div class="table-container" style="margin-top:16px">
                 <table class="data-table">
                     <thead><tr><th>ID</th><th>星期</th><th>节次</th><th>开始时间</th><th>结束时间</th><th>上午/下午</th><th>可用</th><th>操作</th></tr></thead>
                     <tbody id="timeslots-tbody"></tbody>
@@ -155,7 +189,14 @@
         <div id="page-scheduling" class="page">
             <h2 class="page-title">智能排课</h2>
             <div class="scheduling-panel">
-                <div class="config-section">
+                <div class="action-section">
+                    <button class="btn btn-primary btn-lg" id="btn-trigger" onclick="triggerScheduling()">⚡ 一键排课</button>
+                    <button class="btn btn-danger" id="btn-cancel" onclick="cancelScheduling()" style="display:none">⛔ 取消</button>
+                    <button class="btn btn-outline" onclick="clearSchedule()">🗑️ 清空排课</button>
+                    <button class="btn btn-outline" onclick="toggleAdvancedConfig()">⚙️ 高级设置</button>
+                </div>
+                <!-- 高级参数（默认隐藏） -->
+                <div class="config-section" id="advanced-config" style="display:none">
                     <h3>算法参数配置</h3>
                     <div class="form-grid">
                         <div class="form-group">
@@ -179,11 +220,6 @@
                             <input type="number" id="cfg-elite" value="2" min="0" max="10">
                         </div>
                     </div>
-                </div>
-                <div class="action-section">
-                    <button class="btn btn-primary btn-lg" id="btn-trigger" onclick="triggerScheduling()">⚡ 开始排课</button>
-                    <button class="btn btn-danger" id="btn-cancel" onclick="cancelScheduling()" style="display:none">⛔ 取消排课</button>
-                    <button class="btn btn-outline" onclick="clearSchedule()">🗑️ 清空排课</button>
                 </div>
                 <div class="progress-section" id="progress-section" style="display:none">
                     <div class="progress-bar-container">
@@ -209,6 +245,7 @@
                         <option value="room">按教室</option>
                     </select>
                     <select id="timetable-entity" onchange="loadTimetable()"></select>
+                    <button class="btn btn-outline btn-sm" onclick="exportCurrentTimetable()">📥 导出Excel</button>
                 </div>
             </div>
             <div class="timetable-container" id="timetable-container">
@@ -230,10 +267,11 @@
             <div class="export-grid">
                 <!-- 导出 -->
                 <div class="export-card">
-                    <h3>📤 导出数据</h3>
-                    <button class="btn btn-outline" onclick="exportData('teachers')">导出教师CSV</button>
-                    <button class="btn btn-outline" onclick="exportData('courses')">导出课程CSV</button>
-                    <button class="btn btn-outline" onclick="exportData('schedule')">导出排课JSON</button>
+                    <h3>📤 导出数据 (Excel)</h3>
+                    <button class="btn btn-outline" onclick="exportExcel('schedule')">📊 导出完整课表</button>
+                    <button class="btn btn-outline" onclick="exportExcel('teachers')">📋 导出教师列表</button>
+                    <button class="btn btn-outline" onclick="exportExcel('courses')">📚 导出课程列表</button>
+                    <button class="btn btn-outline" onclick="exportData('schedule')">📄 导出排课JSON</button>
                 </div>
 
                 <!-- 智能导入 -->
@@ -257,13 +295,27 @@
                     <div id="import-result" style="margin-top:8px"></div>
                 </div>
 
+                <!-- 旧课表导入 -->
+                <div class="export-card">
+                    <h3>📅 从旧课表导入</h3>
+                    <p style="color:var(--text-muted);font-size:13px;margin-bottom:12px">上传旧版Excel课表，自动解析课程、教师、教室等信息</p>
+                    <div class="form-group">
+                        <label>班级名称</label>
+                        <input type="text" id="timetable-class-name" placeholder="如：高一(1)班" value="导入班级">
+                    </div>
+                    <div class="import-area">
+                        <input type="file" id="timetable-file" accept=".xlsx,.xls">
+                        <button class="btn btn-primary" onclick="importOldTimetable()">导入旧课表</button>
+                    </div>
+                    <div id="timetable-import-result" style="margin-top:8px"></div>
+                </div>
+
                 <!-- 模板下载 -->
                 <div class="export-card">
                     <h3>📋 下载模板</h3>
                     <p style="color:var(--text-muted);font-size:13px;margin-bottom:12px">下载含示例数据的模板文件</p>
                     <div style="display:flex;flex-wrap:wrap;gap:6px">
-                        <button class="btn btn-outline btn-sm" onclick="downloadTpl('teachers','xlsx')">教师模板(Excel)</button>
-                        <button class="btn btn-outline btn-sm" onclick="downloadTpl('teachers','csv')">教师模板(CSV)</button>
+                        <button class="btn btn-outline btn-sm" onclick="downloadTpl('teachers','xlsx')">教师模板</button>
                         <button class="btn btn-outline btn-sm" onclick="downloadTpl('courses','xlsx')">课程模板</button>
                         <button class="btn btn-outline btn-sm" onclick="downloadTpl('classrooms','xlsx')">教室模板</button>
                         <button class="btn btn-outline btn-sm" onclick="downloadTpl('classes','xlsx')">班级模板</button>
@@ -282,15 +334,19 @@
         <div class="modal-header"><h3 id="teacher-modal-title">添加教师</h3><button class="modal-close" onclick="closeModal('teacher-modal')">×</button></div>
         <div class="modal-body">
             <input type="hidden" id="teacher-id">
-            <div class="form-group"><label>姓名 *</label><input type="text" id="teacher-name" required></div>
-            <div class="form-group"><label>工号</label><input type="text" id="teacher-employee-id" placeholder="可选"></div>
-            <div class="form-group"><label>院系</label><input type="text" id="teacher-department"></div>
-            <div class="form-group"><label>职称</label><input type="text" id="teacher-title"></div>
             <div class="form-row">
-                <div class="form-group"><label>每日最大课时</label><input type="number" id="teacher-max-day" value="8" min="1" max="24"></div>
-                <div class="form-group"><label>每周最大课时</label><input type="number" id="teacher-max-week" value="30" min="1" max="80"></div>
+                <div class="form-group"><label>姓名 *</label><input type="text" id="teacher-name" required></div>
+                <div class="form-group"><label>工号</label><input type="text" id="teacher-employee-id" placeholder="可选"></div>
             </div>
-            <div class="form-group"><label>可授科目</label><input type="text" id="teacher-subjects" placeholder="多个科目用英文逗号分隔，如：计算机,Python,数据库"></div>
+            <div class="form-row">
+                <div class="form-group"><label>院系</label><input type="text" id="teacher-department"></div>
+                <div class="form-group"><label>职称</label><input type="text" id="teacher-title"></div>
+            </div>
+            <div class="form-group">
+                <label>可授科目</label>
+                <p style="color:var(--text-muted);font-size:12px;margin-bottom:6px">点击标签选择/取消，不选则不限科目</p>
+                <div id="teacher-subjects-tags" class="subject-tags-container"></div>
+            </div>
             <div class="form-group">
                 <label>不排课星期</label>
                 <div class="checkbox-group" id="teacher-unavailable-days" style="display:flex;flex-wrap:wrap;gap:8px;margin-top:4px">
@@ -312,14 +368,13 @@
         <div class="modal-header"><h3 id="course-modal-title">添加课程</h3><button class="modal-close" onclick="closeModal('course-modal')">×</button></div>
         <div class="modal-body">
             <input type="hidden" id="course-id">
-            <div class="form-group"><label>课程名称 *</label><input type="text" id="course-name" required></div>
-            <div class="form-group"><label>课程代码 *</label><input type="text" id="course-code" required></div>
+            <div class="form-group"><label>课程名称 *</label><input type="text" id="course-name" required placeholder="如：高等数学、Python编程"></div>
+            <div class="form-group"><label>课程代码</label><input type="text" id="course-code" placeholder="可选"></div>
             <div class="form-row">
                 <div class="form-group"><label>学分学时</label><input type="number" id="course-credit" value="2" min="1" max="10"></div>
                 <div class="form-group"><label>课程类型</label><select id="course-type"><option>必修</option><option>选修</option><option>实验</option></select></div>
             </div>
             <div class="form-group"><label>显示颜色</label><input type="color" id="course-color" value="#4A90D9"></div>
-            <div class="form-group"><label>所属学科</label><input type="text" id="course-subject" placeholder="如：数学、计算机"></div>
         </div>
         <div class="modal-footer"><button class="btn btn-primary" onclick="saveCourse()">保存</button><button class="btn btn-outline" onclick="closeModal('course-modal')">取消</button></div>
     </div>

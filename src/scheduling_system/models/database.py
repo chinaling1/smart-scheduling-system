@@ -65,8 +65,8 @@ def _migrate_db():
         col_names = {col[1] for col in cols}
         for col in cols:
             if col[1] == "employee_id" and col[3] == 1:  # notnull=1
-                conn.execute(text("CREATE TABLE _teachers_new (id INTEGER PRIMARY KEY AUTOINCREMENT, name VARCHAR(50) NOT NULL, employee_id VARCHAR(20) UNIQUE, department VARCHAR(100), title VARCHAR(50), max_hours_per_day INTEGER DEFAULT 8, max_hours_per_week INTEGER DEFAULT 30, preferred_timeslots TEXT, unavailable_timeslots TEXT, created_at VARCHAR(30))"))
-                conn.execute(text("INSERT INTO _teachers_new SELECT id, name, employee_id, department, title, max_hours_per_day, max_hours_per_week, preferred_timeslots, unavailable_timeslots, created_at FROM teachers"))
+                conn.execute(text("CREATE TABLE _teachers_new (id INTEGER PRIMARY KEY AUTOINCREMENT, name VARCHAR(50) NOT NULL, employee_id VARCHAR(20) UNIQUE, department VARCHAR(100), title VARCHAR(50), subjects TEXT, preferred_timeslots TEXT, unavailable_timeslots TEXT, unavailable_days TEXT, created_at VARCHAR(30))"))
+                conn.execute(text("INSERT INTO _teachers_new (id, name, employee_id, department, title, preferred_timeslots, unavailable_timeslots, created_at) SELECT id, name, employee_id, department, title, preferred_timeslots, unavailable_timeslots, created_at FROM teachers"))
                 conn.execute(text("DROP TABLE teachers"))
                 conn.execute(text("ALTER TABLE _teachers_new RENAME TO teachers"))
                 conn.commit()
@@ -81,14 +81,22 @@ def _migrate_db():
             conn.execute(text("ALTER TABLE teachers ADD COLUMN unavailable_days TEXT"))
         conn.commit()
 
-        # 迁移：为 courses 表添加 subject 列
+        # 迁移：courses 表
         result = conn.execute(text("SELECT name FROM sqlite_master WHERE type='table' AND name='courses'"))
         if result.fetchone():
             cols = conn.execute(text("PRAGMA table_info(courses)")).fetchall()
             col_names = {col[1] for col in cols}
-            if "subject" not in col_names:
-                conn.execute(text("ALTER TABLE courses ADD COLUMN subject VARCHAR(50)"))
-                conn.commit()
+
+            # 迁移：将 code 列改为可空（SQLite 需重建表）
+            # 新 schema 不再包含 subject 列（课程即学科）
+            for col in cols:
+                if col[1] == "code" and col[3] == 1:  # notnull=1
+                    conn.execute(text("CREATE TABLE _courses_new (id INTEGER PRIMARY KEY AUTOINCREMENT, name VARCHAR(100) NOT NULL, code VARCHAR(30) UNIQUE, credit_hours INTEGER DEFAULT 2, course_type VARCHAR(20) DEFAULT '必修', color VARCHAR(7) DEFAULT '#4A90D9', created_at VARCHAR(30))"))
+                    conn.execute(text("INSERT INTO _courses_new (id, name, code, credit_hours, course_type, color, created_at) SELECT id, name, code, credit_hours, course_type, color, created_at FROM courses"))
+                    conn.execute(text("DROP TABLE courses"))
+                    conn.execute(text("ALTER TABLE _courses_new RENAME TO courses"))
+                    conn.commit()
+                    break
 
 
 def reset_db():

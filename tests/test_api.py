@@ -33,8 +33,6 @@ def test_create_and_list_teachers():
         "employee_id": "TEST001",
         "department": "计算机系",
         "title": "教授",
-        "max_hours_per_day": 6,
-        "max_hours_per_week": 20,
     })
     assert response.status_code == 200
     teacher = response.json()
@@ -183,8 +181,8 @@ def test_full_scheduling_workflow():
     client.post("/api/timeslots/init-default")
 
     # 创建教师
-    t1 = client.post("/api/teachers", json={"name": "张老师", "employee_id": "FULL001", "max_hours_per_day": 6}).json()
-    t2 = client.post("/api/teachers", json={"name": "李老师", "employee_id": "FULL002", "max_hours_per_day": 6}).json()
+    t1 = client.post("/api/teachers", json={"name": "张老师", "employee_id": "FULL001"}).json()
+    t2 = client.post("/api/teachers", json={"name": "李老师", "employee_id": "FULL002"}).json()
 
     # 创建课程
     c1 = client.post("/api/courses", json={"name": "数学", "code": "FULL101", "credit_hours": 4}).json()

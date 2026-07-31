@@ -29,9 +29,10 @@ def get_course(course_id: int, db: Session = Depends(get_db)):
 @router.post("", response_model=CourseResponse)
 def create_course(course: CourseCreate, db: Session = Depends(get_db)):
     """创建课程"""
-    existing = db.query(Course).filter(Course.code == course.code).first()
-    if existing:
-        raise HTTPException(status_code=400, detail="课程代码已存在")
+    if course.code:
+        existing = db.query(Course).filter(Course.code == course.code).first()
+        if existing:
+            raise HTTPException(status_code=400, detail="课程代码已存在")
     db_course = Course(**course.model_dump())
     db.add(db_course)
     db.commit()

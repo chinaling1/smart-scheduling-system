@@ -20,14 +20,11 @@ _COLUMN_ALIASES: Dict[str, Dict[str, List[str]]] = {
         "department":        ["院系", "所属院系", "系别", "部门", "department", "单位"],
         "title":             ["职称", "职务", "title", "头衔"],
         "subjects":          ["可授科目", "任课科目", "教授科目", "科目", "subjects", "学科", "教学科目"],
-        "max_hours_per_day": ["每日最大课时", "日课时上限", "每天最大课时", "max_hours_per_day", "日课时"],
-        "max_hours_per_week":["每周最大课时", "周课时上限", "每周最大课时", "max_hours_per_week", "周课时"],
         "unavailable_days":  ["不排课星期", "不可排课日", "休息日", "unavailable_days", "不排课日"],
     },
     "courses": {
         "name":         ["课程名称", "课程名", "name", "科目名称", "科目"],
         "code":         ["课程代码", "课程编号", "code", "课程码"],
-        "subject":      ["所属学科", "学科", "subject", "学科分类", "科目分类"],
         "credit_hours": ["学分学时", "学分", "学时", "credit_hours", "课时"],
         "course_type":  ["课程类型", "类型", "course_type", "类别", "课程类别"],
         "color":        ["颜色", "显示颜色", "color", "标记色"],
@@ -190,8 +187,6 @@ def import_teachers(rows: List[Dict], col_map: Dict[str, str], db: Session) -> T
 
             dept = _safe_str(row.get(col_map.get("department", "")))
             title = _safe_str(row.get(col_map.get("title", "")))
-            max_day = _safe_int(row.get(col_map.get("max_hours_per_day", ""), 8), 8)
-            max_week = _safe_int(row.get(col_map.get("max_hours_per_week", ""), 30), 30)
 
             # 可授科目：逗号分隔转JSON数组
             subjects_str = row.get(col_map.get("subjects", ""), "").strip()
@@ -215,8 +210,6 @@ def import_teachers(rows: List[Dict], col_map: Dict[str, str], db: Session) -> T
                     existing.employee_id = employee_id
                 existing.department = dept
                 existing.title = title
-                existing.max_hours_per_day = max_day
-                existing.max_hours_per_week = max_week
                 if subjects_json is not None:
                     existing.subjects = subjects_json
                 if unavailable_days_json is not None:
@@ -224,7 +217,6 @@ def import_teachers(rows: List[Dict], col_map: Dict[str, str], db: Session) -> T
             else:
                 teacher = Teacher(
                     name=name, employee_id=employee_id, department=dept, title=title,
-                    max_hours_per_day=max_day, max_hours_per_week=max_week,
                     subjects=subjects_json, unavailable_days=unavailable_days_json,
                 )
                 db.add(teacher)
@@ -248,19 +240,17 @@ def import_courses(rows: List[Dict], col_map: Dict[str, str], db: Session) -> Tu
                 code = f"C{count + 1:04d}"
 
             existing = db.query(Course).filter(Course.code == code).first()
-            subject = _safe_str(row.get(col_map.get("subject", "")))
             course_type = row.get(col_map.get("course_type", ""), "必修").strip() or "必修"
             color = row.get(col_map.get("color", ""), "#4A90D9").strip() or "#4A90D9"
             credit = _safe_int(row.get(col_map.get("credit_hours", ""), 2), 2)
 
             if existing:
                 existing.name = name
-                existing.subject = subject
                 existing.credit_hours = credit
                 existing.course_type = course_type
                 existing.color = color
             else:
-                course = Course(name=name, code=code, subject=subject, credit_hours=credit, course_type=course_type, color=color)
+                course = Course(name=name, code=code, credit_hours=credit, course_type=course_type, color=color)
                 db.add(course)
             count += 1
         except Exception as e:
@@ -449,20 +439,20 @@ def smart_import(content: bytes, filename: str, entity: str, db: Session) -> dic
 TEMPLATES: Dict[str, Dict] = {
     "teachers": {
         "filename": "教师导入模板.xlsx",
-        "headers": ["姓名", "工号", "院系", "职称", "可授科目", "每日最大课时", "每周最大课时", "不排课星期"],
+        "headers": ["姓名", "工号", "院系", "职称", "可授科目", "不排课星期"],
         "samples": [
-            ["张教授", "T001", "计算机系", "教授", "计算机,Python,数据库", "6", "20", ""],
-            ["李讲师", "T002", "数学系", "讲师", "数学,线性代数", "8", "24", "周三"],
-            ["王副教授", "", "物理系", "副教授", "物理", "7", "22", "周一,周五"],
+            ["张教授", "T001", "计算机系", "教授", "计算机,Python,数据库", ""],
+            ["李讲师", "T002", "数学系", "讲师", "数学,线性代数", "周三"],
+            ["王副教授", "", "物理系", "副教授", "物理", "周一,周五"],
         ],
     },
     "courses": {
         "filename": "课程导入模板.xlsx",
-        "headers": ["课程名称", "课程代码", "所属学科", "学分学时", "课程类型", "颜色"],
+        "headers": ["课程名称", "课程代码", "学分学时", "课程类型", "颜色"],
         "samples": [
-            ["高等数学", "MATH101", "数学", "4", "必修", "#4A90D9"],
-            ["Python编程", "CS101", "计算机", "3", "必修", "#50C878"],
-            ["数据结构实验", "CS201L", "计算机", "2", "实验", "#FF6B6B"],
+            ["高等数学", "MATH101", "4", "必修", "#4A90D9"],
+            ["Python编程", "CS101", "3", "必修", "#50C878"],
+            ["数据结构实验", "CS201L", "2", "实验", "#FF6B6B"],
         ],
     },
     "classrooms": {
@@ -578,25 +568,25 @@ def load_sample_data(db: Session) -> dict:
 
     # 教师（含可授科目和不排课星期）
     teachers_data = [
-        {"name": "张教授", "employee_id": "T001", "department": "计算机系", "title": "教授", "subjects": _json.dumps(["计算机", "Python", "数据库"], ensure_ascii=False), "max_hours_per_day": 6, "max_hours_per_week": 20, "unavailable_days": _json.dumps([6, 7])},
-        {"name": "李讲师", "employee_id": "T002", "department": "计算机系", "title": "讲师", "subjects": _json.dumps(["计算机", "数据结构"], ensure_ascii=False), "max_hours_per_day": 8, "max_hours_per_week": 24, "unavailable_days": _json.dumps([3])},
-        {"name": "王副教授", "employee_id": "T003", "department": "数学系", "title": "副教授", "subjects": _json.dumps(["数学"], ensure_ascii=False), "max_hours_per_day": 7, "max_hours_per_week": 22, "unavailable_days": _json.dumps([1, 5])},
-        {"name": "赵教授", "employee_id": "T004", "department": "数学系", "title": "教授", "subjects": _json.dumps(["数学", "线性代数"], ensure_ascii=False), "max_hours_per_day": 6, "max_hours_per_week": 20},
-        {"name": "陈讲师", "employee_id": "T005", "department": "外语系", "title": "讲师", "subjects": _json.dumps(["外语", "英语"], ensure_ascii=False), "max_hours_per_day": 8, "max_hours_per_week": 24},
+        {"name": "张教授", "employee_id": "T001", "department": "计算机系", "title": "教授", "subjects": _json.dumps(["计算机", "Python", "数据库"], ensure_ascii=False), "unavailable_days": _json.dumps([6, 7])},
+        {"name": "李讲师", "employee_id": "T002", "department": "计算机系", "title": "讲师", "subjects": _json.dumps(["计算机", "数据结构"], ensure_ascii=False), "unavailable_days": _json.dumps([3])},
+        {"name": "王副教授", "employee_id": "T003", "department": "数学系", "title": "副教授", "subjects": _json.dumps(["数学"], ensure_ascii=False), "unavailable_days": _json.dumps([1, 5])},
+        {"name": "赵教授", "employee_id": "T004", "department": "数学系", "title": "教授", "subjects": _json.dumps(["数学", "线性代数"], ensure_ascii=False)},
+        {"name": "陈讲师", "employee_id": "T005", "department": "外语系", "title": "讲师", "subjects": _json.dumps(["外语", "英语"], ensure_ascii=False)},
     ]
     for t in teachers_data:
         if not db.query(Teacher).filter(Teacher.employee_id == t["employee_id"]).first():
             db.add(Teacher(**t))
             results["teachers"] += 1
 
-    # 课程（含所属学科）
+    # 课程（课程即学科，课程名称即为学科名称）
     courses_data = [
-        {"name": "高等数学", "code": "MATH101", "subject": "数学", "credit_hours": 4, "course_type": "必修", "color": "#4A90D9"},
-        {"name": "Python编程", "code": "CS101", "subject": "计算机", "credit_hours": 3, "course_type": "必修", "color": "#50C878"},
-        {"name": "数据结构", "code": "CS201", "subject": "计算机", "credit_hours": 4, "course_type": "必修", "color": "#FF6B6B"},
-        {"name": "大学英语", "code": "ENG101", "subject": "外语", "credit_hours": 3, "course_type": "必修", "color": "#FFD93D"},
-        {"name": "线性代数", "code": "MATH102", "subject": "数学", "credit_hours": 3, "course_type": "必修", "color": "#6C5CE7"},
-        {"name": "数据库原理", "code": "CS301", "subject": "计算机", "credit_hours": 3, "course_type": "必修", "color": "#A29BFE"},
+        {"name": "高等数学", "code": "MATH101", "credit_hours": 4, "course_type": "必修", "color": "#4A90D9"},
+        {"name": "Python编程", "code": "CS101", "credit_hours": 3, "course_type": "必修", "color": "#50C878"},
+        {"name": "数据结构", "code": "CS201", "credit_hours": 4, "course_type": "必修", "color": "#FF6B6B"},
+        {"name": "大学英语", "code": "ENG101", "credit_hours": 3, "course_type": "必修", "color": "#FFD93D"},
+        {"name": "线性代数", "code": "MATH102", "credit_hours": 3, "course_type": "必修", "color": "#6C5CE7"},
+        {"name": "数据库原理", "code": "CS301", "credit_hours": 3, "course_type": "必修", "color": "#A29BFE"},
     ]
     for c in courses_data:
         if not db.query(Course).filter(Course.code == c["code"]).first():
@@ -694,3 +684,260 @@ def load_sample_data(db: Session) -> dict:
 
     db.commit()
     return results
+
+
+# ──────────────────────────────────────────────
+#  旧课表导入（Excel 网格格式）
+# ──────────────────────────────────────────────
+
+import re as _re
+
+# 解析单元格文本的正则：课程名(教师名)[教室名]
+_CELL_RE = _re.compile(r"^\s*([^(\[\s]+)\s*(?:\(([^)]+)\))?\s*(?:\[([^\]]+)\])?\s*$")
+
+
+def _parse_timetable_cell(text: str) -> dict:
+    """解析课表单元格文本
+
+    支持格式：
+      "数学(张老师)[A101]" -> {course: "数学", teacher: "张老师", classroom: "A101"}
+      "数学(张老师)"       -> {course: "数学", teacher: "张老师", classroom: None}
+      "数学[A101]"         -> {course: "数学", teacher: None, classroom: "A101"}
+      "数学"               -> {course: "数学", teacher: None, classroom: None}
+    """
+    text = str(text).strip() if text else ""
+    if not text:
+        return {"course": None, "teacher": None, "classroom": None}
+    m = _CELL_RE.match(text)
+    if not m:
+        return {"course": text, "teacher": None, "classroom": None}
+    return {
+        "course": m.group(1).strip() if m.group(1) else None,
+        "teacher": m.group(2).strip() if m.group(2) else None,
+        "classroom": m.group(3).strip() if m.group(3) else None,
+    }
+
+
+def _parse_period_label(text: str) -> int:
+    """解析节次标签，返回节次数字（1~12），无法解析返回0"""
+    text = str(text).strip() if text else ""
+    if not text:
+        return 0
+    # 提取数字部分
+    nums = _re.findall(r"\d+", text)
+    if nums:
+        p = int(nums[0])
+        if 1 <= p <= 12:
+            return p
+    return 0
+
+
+def import_timetable_from_excel(
+    content: bytes,
+    db: Session,
+    class_name: str = "导入班级",
+    semester: str = "2025-2026-1",
+) -> dict:
+    """从Excel文件导入旧课表
+
+    Excel格式：网格结构，第一行为星期标签（周一~周五），第一列为节次标签（第1节...）。
+    每个单元格包含文本如 "数学(张老师)[A101]" 或仅 "数学"。
+
+    Args:
+        content: Excel文件二进制内容
+        db: 数据库会话
+        class_name: 班级名称（默认"导入班级"）
+        semester: 学期（默认"2025-2026-1"）
+
+    Returns:
+        {"success": bool, "imported": int, "errors": list, "details": dict}
+    """
+    from openpyxl import load_workbook
+    from scheduling_system.models.schemas import Timeslot, Schedule
+
+    errors = []
+    imported = 0
+    details = {"teachers": 0, "courses": 0, "classrooms": 0, "plans": 0, "schedules": 0}
+
+    # 1. 读取Excel
+    try:
+        wb = load_workbook(io.BytesIO(content), read_only=True, data_only=True)
+        ws = wb.active
+        rows = list(ws.iter_rows(values_only=True))
+        wb.close()
+    except Exception as e:
+        return {"success": False, "imported": 0, "errors": [f"Excel文件解析失败: {str(e)}"], "details": details}
+
+    if not rows or len(rows) < 2:
+        return {"success": False, "imported": 0, "errors": ["Excel文件为空或格式不正确"], "details": details}
+
+    # 2. 检测网格结构
+    header_row = rows[0]
+    # 解析第一行，找出星期列
+    day_columns = {}  # col_index -> day_of_week
+    for col_idx, cell in enumerate(header_row):
+        if cell is None:
+            continue
+        text = str(cell).strip()
+        day = _DAY_MAP.get(text.lower()) or _DAY_MAP.get(text)
+        if day:
+            day_columns[col_idx] = day
+
+    if not day_columns:
+        return {"success": False, "imported": 0, "errors": ["无法识别星期列，请在第一行使用 周一~周日 或 星期一~星期日"], "details": details}
+
+    # 3. 查找或创建班级
+    cls = db.query(SchoolClass).filter(SchoolClass.name == class_name).first()
+    if not cls:
+        cls = SchoolClass(name=class_name, grade="导入", student_count=40)
+        db.add(cls)
+        db.flush()
+
+    # 4. 确保时间段存在（如果数据库中没有时间段，创建默认的）
+    existing_timeslots = db.query(Timeslot).all()
+    ts_map = {}  # (day_of_week, period) -> timeslot_id
+    for ts in existing_timeslots:
+        ts_map[(ts.day_of_week, ts.period)] = ts.id
+
+    # 5. 遍历数据行
+    for row in rows[1:]:
+        if not row or all(c is None or str(c).strip() == "" for c in row):
+            continue
+
+        # 解析第一列的节次标签
+        period = _parse_period_label(row[0])
+        if period == 0:
+            continue
+
+        for col_idx, day_of_week in day_columns.items():
+            if col_idx >= len(row):
+                continue
+            cell_text = row[col_idx]
+            if cell_text is None or str(cell_text).strip() == "":
+                continue
+
+            parsed = _parse_timetable_cell(cell_text)
+            course_name = parsed["course"]
+            teacher_name = parsed["teacher"]
+            classroom_name = parsed["classroom"]
+
+            if not course_name:
+                continue
+
+            # 查找或创建课程
+            course = db.query(Course).filter(Course.name == course_name).first()
+            if not course:
+                course = Course(name=course_name, code=f"IMP{course_name[:4]}{imported+1:04d}",
+                                credit_hours=2, course_type="必修", color="#4A90D9")
+                db.add(course)
+                db.flush()
+                details["courses"] += 1
+
+            # 查找或创建教师
+            teacher = None
+            if teacher_name:
+                teacher = db.query(Teacher).filter(Teacher.name == teacher_name).first()
+                if not teacher:
+                    teacher = Teacher(name=teacher_name, subjects=None)
+                    db.add(teacher)
+                    db.flush()
+                    details["teachers"] += 1
+
+            # 查找或创建教室
+            classroom = None
+            if classroom_name:
+                classroom = db.query(Classroom).filter(Classroom.name == classroom_name).first()
+                if not classroom:
+                    classroom = Classroom(name=classroom_name, capacity=60, room_type="普通")
+                    db.add(classroom)
+                    db.flush()
+                    details["classrooms"] += 1
+
+            # 创建或查找教学计划
+            plan = None
+            if teacher:
+                plan = db.query(TeachingPlan).filter(
+                    TeachingPlan.course_id == course.id,
+                    TeachingPlan.teacher_id == teacher.id,
+                    TeachingPlan.class_id == cls.id,
+                    TeachingPlan.semester == semester,
+                ).first()
+
+            if not plan:
+                if teacher:
+                    plan = TeachingPlan(
+                        course_id=course.id, teacher_id=teacher.id, class_id=cls.id,
+                        weekly_hours=1, semester=semester,
+                    )
+                    db.add(plan)
+                    db.flush()
+                    details["plans"] += 1
+                else:
+                    # 没有教师信息，创建一个占位教师
+                    placeholder = db.query(Teacher).filter(Teacher.name == "待分配教师").first()
+                    if not placeholder:
+                        placeholder = Teacher(name="待分配教师", subjects=None)
+                        db.add(placeholder)
+                        db.flush()
+                        details["teachers"] += 1
+                    plan = TeachingPlan(
+                        course_id=course.id, teacher_id=placeholder.id, class_id=cls.id,
+                        weekly_hours=1, semester=semester,
+                    )
+                    db.add(plan)
+                    db.flush()
+                    details["plans"] += 1
+
+            # 查找或创建时间段
+            ts_key = (day_of_week, period)
+            ts_id = ts_map.get(ts_key)
+            if not ts_id:
+                # 创建时间段
+                is_morning = period <= 4
+                start_time = "08:00"
+                end_time = "08:45"
+                # 根据节次估算时间
+                time_slots_default = [
+                    ("08:00", "08:45"), ("08:55", "09:40"), ("10:00", "10:45"), ("10:55", "11:40"),
+                    ("14:00", "14:45"), ("14:55", "15:40"), ("16:00", "16:45"), ("16:55", "17:40"),
+                    ("19:00", "19:45"), ("19:55", "20:40"), ("20:50", "21:35"), ("21:45", "22:30"),
+                ]
+                if 1 <= period <= len(time_slots_default):
+                    start_time, end_time = time_slots_default[period - 1]
+
+                new_ts = Timeslot(
+                    day_of_week=day_of_week, period=period,
+                    start_time=start_time, end_time=end_time, is_morning=is_morning,
+                )
+                db.add(new_ts)
+                db.flush()
+                ts_id = new_ts.id
+                ts_map[ts_key] = ts_id
+
+            # 创建排课记录（检查是否已存在）
+            existing_sched = db.query(Schedule).filter(
+                Schedule.teaching_plan_id == plan.id,
+                Schedule.timeslot_id == ts_id,
+            ).first()
+
+            if not existing_sched:
+                sched = Schedule(
+                    teaching_plan_id=plan.id,
+                    classroom_id=classroom.id if classroom else None,
+                    timeslot_id=ts_id,
+                    week_type=0,
+                    is_manual=True,
+                )
+                db.add(sched)
+                db.flush()
+                details["schedules"] += 1
+
+            imported += 1
+
+    db.commit()
+    return {
+        "success": True,
+        "imported": imported,
+        "errors": errors,
+        "details": details,
+    }
