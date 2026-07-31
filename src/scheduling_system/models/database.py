@@ -62,6 +62,7 @@ def _migrate_db():
 
         # 检查 employee_id 列是否仍为 NOT NULL（旧版 schema）
         cols = conn.execute(text("PRAGMA table_info(teachers)")).fetchall()
+        col_names = {col[1] for col in cols}
         for col in cols:
             if col[1] == "employee_id" and col[3] == 1:  # notnull=1
                 conn.execute(text("CREATE TABLE _teachers_new (id INTEGER PRIMARY KEY AUTOINCREMENT, name VARCHAR(50) NOT NULL, employee_id VARCHAR(20) UNIQUE, department VARCHAR(100), title VARCHAR(50), max_hours_per_day INTEGER DEFAULT 8, max_hours_per_week INTEGER DEFAULT 30, preferred_timeslots TEXT, unavailable_timeslots TEXT, created_at VARCHAR(30))"))
@@ -70,6 +71,24 @@ def _migrate_db():
                 conn.execute(text("ALTER TABLE _teachers_new RENAME TO teachers"))
                 conn.commit()
                 break
+
+        # 迁移：为 teachers 表添加新列
+        cols = conn.execute(text("PRAGMA table_info(teachers)")).fetchall()
+        col_names = {col[1] for col in cols}
+        if "subjects" not in col_names:
+            conn.execute(text("ALTER TABLE teachers ADD COLUMN subjects TEXT"))
+        if "unavailable_days" not in col_names:
+            conn.execute(text("ALTER TABLE teachers ADD COLUMN unavailable_days TEXT"))
+        conn.commit()
+
+        # 迁移：为 courses 表添加 subject 列
+        result = conn.execute(text("SELECT name FROM sqlite_master WHERE type='table' AND name='courses'"))
+        if result.fetchone():
+            cols = conn.execute(text("PRAGMA table_info(courses)")).fetchall()
+            col_names = {col[1] for col in cols}
+            if "subject" not in col_names:
+                conn.execute(text("ALTER TABLE courses ADD COLUMN subject VARCHAR(50)"))
+                conn.commit()
 
 
 def reset_db():

@@ -36,6 +36,8 @@ class SchedulingContext:
     # 派生索引（加速查找）
     _teacher_unavailable: Dict[int, set] = field(default_factory=dict, init=False)
     _teacher_preferred: Dict[int, set] = field(default_factory=dict, init=False)
+    _teacher_unavailable_days: Dict[int, set] = field(default_factory=dict, init=False)
+    _teacher_subjects: Dict[int, set] = field(default_factory=dict, init=False)
     _room_by_type: Dict[str, List[int]] = field(default_factory=dict, init=False)
 
     def __post_init__(self):
@@ -46,6 +48,8 @@ class SchedulingContext:
         for tid, teacher in self.teachers.items():
             self._teacher_unavailable[tid] = set(teacher.get("unavailable_timeslots", []))
             self._teacher_preferred[tid] = set(teacher.get("preferred_timeslots", []))
+            self._teacher_unavailable_days[tid] = set(teacher.get("unavailable_days", []))
+            self._teacher_subjects[tid] = set(teacher.get("subjects", []))
 
         for room in self.classrooms:
             rtype = room.get("room_type", "普通")
@@ -55,9 +59,30 @@ class SchedulingContext:
         """教师在该时间段是否可用"""
         return timeslot_id not in self._teacher_unavailable.get(teacher_id, set())
 
+    def is_teacher_available_on_day(self, teacher_id: int, day_of_week: int) -> bool:
+        """教师在该星期是否可排课"""
+        return day_of_week not in self._teacher_unavailable_days.get(teacher_id, set())
+
     def is_teacher_preferred(self, teacher_id: int, timeslot_id: int) -> bool:
         """教师在该时间段是否偏好"""
         return timeslot_id in self._teacher_preferred.get(teacher_id, set())
+
+    def is_teacher_qualified(self, teacher_id: int, course_id: int) -> bool:
+        """教师是否有资格教授该课程（科目匹配）
+
+        如果教师未设置科目限制，则默认有资格。
+        如果教师设置了科目，则课程的 subject 必须在教师科目列表中。
+        """
+        subjects = self._teacher_subjects.get(teacher_id, set())
+        if not subjects:
+            return True  # 未设置科目限制，默认有资格
+        course = self.courses.get(course_id, {})
+        course_subject = course.get("subject", "")
+        if not course_subject:
+            # 课程未设置学科，尝试用课程名称匹配
+            course_name = course.get("name", "")
+            return any(s in course_name or course_name in s for s in subjects)
+        return course_subject in subjects
 
     def get_rooms_by_type(self, room_type: str) -> List[int]:
         """按类型获取教室列表"""
@@ -99,6 +124,9 @@ class ConstraintChecker:
         room_occupancy = {}      # (classroom_id, timeslot_id) -> count
         plan_timeslots = {}      # teaching_plan_id -> list of timeslot_id
 
+        # 时间段 -> 星期映射
+        ts_day_map = {ts["id"]: ts.get("day_of_week", 0) for ts in self.ctx.timeslots}
+
         for plan_id, ts_id, room_id in schedule:
             plan = self._find_plan(plan_id)
             if not plan:
@@ -106,6 +134,7 @@ class ConstraintChecker:
 
             teacher_id = plan["teacher_id"]
             class_id = plan["class_id"]
+            course_id = plan["course_id"]
 
             # 1. 教师冲突检查
             key = (teacher_id, ts_id)
@@ -150,7 +179,7 @@ class ConstraintChecker:
                         penalty=self.HARD_PENALTY,
                     ))
 
-            # 4. 教师可用性检查
+            # 4. 教师可用性检查（时间段级别）
             if not self.ctx.is_teacher_available(teacher_id, ts_id):
                 violations.append(ConstraintViolation(
                     constraint_name="teacher_unavailable",
@@ -159,6 +188,31 @@ class ConstraintChecker:
                     entity_id=teacher_id,
                     timeslot_id=ts_id,
                     description=f"教师{teacher_id}在时间段{ts_id}不可用",
+                    penalty=self.HARD_PENALTY,
+                ))
+
+            # 4b. 教师不可排课星期检查
+            day_of_week = ts_day_map.get(ts_id, 0)
+            if day_of_week and not self.ctx.is_teacher_available_on_day(teacher_id, day_of_week):
+                violations.append(ConstraintViolation(
+                    constraint_name="teacher_unavailable_day",
+                    constraint_type="hard",
+                    entity_type="teacher",
+                    entity_id=teacher_id,
+                    timeslot_id=ts_id,
+                    description=f"教师{teacher_id}在星期{day_of_week}不排课",
+                    penalty=self.HARD_PENALTY,
+                ))
+
+            # 4c. 教师科目资质检查
+            if not self.ctx.is_teacher_qualified(teacher_id, course_id):
+                violations.append(ConstraintViolation(
+                    constraint_name="teacher_not_qualified",
+                    constraint_type="hard",
+                    entity_type="teacher",
+                    entity_id=teacher_id,
+                    timeslot_id=ts_id,
+                    description=f"教师{teacher_id}无资格教授课程{course_id}（科目不匹配）",
                     penalty=self.HARD_PENALTY,
                 ))
 

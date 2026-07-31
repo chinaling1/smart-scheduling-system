@@ -14,10 +14,12 @@ class TeacherBase(BaseModel):
     employee_id: Optional[str] = Field(None, max_length=20, description="工号（可选）")
     department: Optional[str] = Field(None, max_length=100, description="所属院系")
     title: Optional[str] = Field(None, max_length=50, description="职称")
+    subjects: Optional[str] = Field(None, description="可授科目JSON数组，如[\"数学\",\"计算机\"]，空表示不限")
     max_hours_per_day: int = Field(8, ge=1, le=24, description="每日最大课时")
     max_hours_per_week: int = Field(30, ge=1, le=80, description="每周最大课时")
     preferred_timeslots: Optional[str] = Field(None, description="偏好时间段JSON")
     unavailable_timeslots: Optional[str] = Field(None, description="不可用时间段JSON")
+    unavailable_days: Optional[str] = Field(None, description="不可排课星期JSON数组，如[1,3]表示周一周三")
 
 
 class TeacherCreate(TeacherBase):
@@ -29,10 +31,12 @@ class TeacherUpdate(BaseModel):
     employee_id: Optional[str] = Field(None, max_length=20)
     department: Optional[str] = None
     title: Optional[str] = None
+    subjects: Optional[str] = None
     max_hours_per_day: Optional[int] = Field(None, ge=1, le=24)
     max_hours_per_week: Optional[int] = Field(None, ge=1, le=80)
     preferred_timeslots: Optional[str] = None
     unavailable_timeslots: Optional[str] = None
+    unavailable_days: Optional[str] = None
 
 
 class TeacherResponse(TeacherBase):
@@ -50,6 +54,7 @@ class TeacherResponse(TeacherBase):
 class CourseBase(BaseModel):
     name: str = Field(..., max_length=100, description="课程名称")
     code: str = Field(..., max_length=30, description="课程代码")
+    subject: Optional[str] = Field(None, max_length=50, description="所属学科")
     credit_hours: int = Field(2, ge=1, le=10, description="学分学时")
     course_type: str = Field("必修", description="课程类型")
     color: str = Field("#4A90D9", max_length=7, description="显示颜色")
@@ -62,6 +67,7 @@ class CourseCreate(CourseBase):
 class CourseUpdate(BaseModel):
     name: Optional[str] = Field(None, max_length=100)
     code: Optional[str] = Field(None, max_length=30)
+    subject: Optional[str] = Field(None, max_length=50)
     credit_hours: Optional[int] = Field(None, ge=1, le=10)
     course_type: Optional[str] = None
     color: Optional[str] = Field(None, max_length=7)

@@ -75,7 +75,7 @@
             </div>
             <div class="table-container">
                 <table class="data-table">
-                    <thead><tr><th>ID</th><th>姓名</th><th>工号</th><th>院系</th><th>职称</th><th>日课时上限</th><th>周课时上限</th><th>操作</th></tr></thead>
+                    <thead><tr><th>ID</th><th>姓名</th><th>工号</th><th>院系</th><th>职称</th><th>可授科目</th><th>不排课星期</th><th>日课时上限</th><th>周课时上限</th><th>操作</th></tr></thead>
                     <tbody id="teachers-tbody"></tbody>
                 </table>
             </div>
@@ -89,7 +89,7 @@
             </div>
             <div class="table-container">
                 <table class="data-table">
-                    <thead><tr><th>ID</th><th>课程名称</th><th>课程代码</th><th>学分</th><th>类型</th><th>颜色</th><th>操作</th></tr></thead>
+                    <thead><tr><th>ID</th><th>课程名称</th><th>课程代码</th><th>学分</th><th>类型</th><th>所属学科</th><th>颜色</th><th>操作</th></tr></thead>
                     <tbody id="courses-tbody"></tbody>
                 </table>
             </div>
@@ -290,6 +290,19 @@
                 <div class="form-group"><label>每日最大课时</label><input type="number" id="teacher-max-day" value="8" min="1" max="24"></div>
                 <div class="form-group"><label>每周最大课时</label><input type="number" id="teacher-max-week" value="30" min="1" max="80"></div>
             </div>
+            <div class="form-group"><label>可授科目</label><input type="text" id="teacher-subjects" placeholder="多个科目用英文逗号分隔，如：计算机,Python,数据库"></div>
+            <div class="form-group">
+                <label>不排课星期</label>
+                <div class="checkbox-group" id="teacher-unavailable-days" style="display:flex;flex-wrap:wrap;gap:8px;margin-top:4px">
+                    <label><input type="checkbox" value="1"> 周一</label>
+                    <label><input type="checkbox" value="2"> 周二</label>
+                    <label><input type="checkbox" value="3"> 周三</label>
+                    <label><input type="checkbox" value="4"> 周四</label>
+                    <label><input type="checkbox" value="5"> 周五</label>
+                    <label><input type="checkbox" value="6"> 周六</label>
+                    <label><input type="checkbox" value="7"> 周日</label>
+                </div>
+            </div>
         </div>
         <div class="modal-footer"><button class="btn btn-primary" onclick="saveTeacher()">保存</button><button class="btn btn-outline" onclick="closeModal('teacher-modal')">取消</button></div>
     </div>
@@ -306,6 +319,7 @@
                 <div class="form-group"><label>课程类型</label><select id="course-type"><option>必修</option><option>选修</option><option>实验</option></select></div>
             </div>
             <div class="form-group"><label>显示颜色</label><input type="color" id="course-color" value="#4A90D9"></div>
+            <div class="form-group"><label>所属学科</label><input type="text" id="course-subject" placeholder="如：数学、计算机"></div>
         </div>
         <div class="modal-footer"><button class="btn btn-primary" onclick="saveCourse()">保存</button><button class="btn btn-outline" onclick="closeModal('course-modal')">取消</button></div>
     </div>
