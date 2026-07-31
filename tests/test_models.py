@@ -124,12 +124,13 @@ def test_timeslot_unique_constraint():
     init_db()
     session = get_session()
     try:
-        ts1 = Timeslot(day_of_week=1, period=1, start_time="08:00", end_time="08:45", is_morning=True)
+        # 使用周六避免与默认时间段冲突
+        ts1 = Timeslot(day_of_week=6, period=1, start_time="08:00", end_time="08:45", is_morning=True)
         session.add(ts1)
         session.commit()
 
         # 重复插入应报错
-        ts2 = Timeslot(day_of_week=1, period=1)
+        ts2 = Timeslot(day_of_week=6, period=1)
         session.add(ts2)
         try:
             session.commit()
@@ -137,7 +138,7 @@ def test_timeslot_unique_constraint():
         except IntegrityError:
             session.rollback()
     finally:
-        session.query(Timeslot).delete()
+        session.query(Timeslot).filter(Timeslot.day_of_week == 6).delete()
         session.commit()
         session.close()
 
