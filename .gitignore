@@ -15,6 +15,8 @@ env/
 
 # Database
 *.db
+*.db-shm
+*.db-wal
 *.sqlite3
 
 # IDE
@@ -28,8 +30,8 @@ Thumbs.db
 .DS_Store
 
 # PyInstaller
-build/exe/
-build/dist/
+build/
+dist/
 *.spec.bak
 
 # Logs
