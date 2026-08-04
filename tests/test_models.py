@@ -65,7 +65,7 @@ def test_create_course():
     init_db()
     session = get_session()
     try:
-        course = Course(name="高等数学", code="MATH101", credit_hours=4, course_type="必修")
+        course = Course(name="高等数学", code="MATH101", course_type="必修")
         session.add(course)
         session.commit()
 

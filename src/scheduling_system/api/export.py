@@ -49,9 +49,9 @@ def export_courses_csv(db: Session = Depends(get_db)):
     courses = db.query(Course).all()
     output = io.StringIO()
     writer = csv.writer(output)
-    writer.writerow(["ID", "课程名称", "课程代码", "学分学时", "课程类型", "颜色"])
+    writer.writerow(["ID", "课程名称", "课程代码", "课程类型", "颜色"])
     for c in courses:
-        writer.writerow([c.id, c.name, c.code, c.credit_hours, c.course_type, c.color])
+        writer.writerow([c.id, c.name, c.code, c.course_type, c.color])
 
     output.seek(0)
     return StreamingResponse(
@@ -501,7 +501,7 @@ def export_courses_excel(db: Session = Depends(get_db)):
     ws = wb.active
     ws.title = "课程列表"
 
-    headers = ["ID", "课程名称", "课程代码", "学分学时", "课程类型", "颜色"]
+    headers = ["ID", "课程名称", "课程代码", "课程类型", "颜色"]
     header_font = Font(bold=True, color="FFFFFF", size=11)
     header_fill = PatternFill(start_color="4A90D9", end_color="4A90D9", fill_type="solid")
     thin_border = Border(
@@ -518,7 +518,7 @@ def export_courses_excel(db: Session = Depends(get_db)):
         cell.border = thin_border
 
     for row_idx, c in enumerate(courses, 2):
-        row_data = [c.id, c.name, c.code or "", c.credit_hours, c.course_type or "", c.color or ""]
+        row_data = [c.id, c.name, c.code or "", c.course_type or "", c.color or ""]
         for col_idx, val in enumerate(row_data, 1):
             cell = ws.cell(row=row_idx, column=col_idx, value=val)
             cell.border = thin_border

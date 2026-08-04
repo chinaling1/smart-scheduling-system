@@ -75,7 +75,7 @@
             </div>
             <div class="table-container">
                 <table class="data-table">
-                    <thead><tr><th>ID</th><th>姓名</th><th>工号</th><th>院系</th><th>职称</th><th>可授科目</th><th>不排课星期</th><th>操作</th></tr></thead>
+                    <thead><tr><th>ID</th><th>姓名</th><th>工号</th><th>院系</th><th>职称</th><th>可授科目</th><th>不排课时间</th><th>操作</th></tr></thead>
                     <tbody id="teachers-tbody"></tbody>
                 </table>
             </div>
@@ -89,7 +89,7 @@
             </div>
             <div class="table-container">
                 <table class="data-table">
-                    <thead><tr><th>ID</th><th>课程名称</th><th>课程代码</th><th>学分</th><th>类型</th><th>颜色</th><th>操作</th></tr></thead>
+                    <thead><tr><th>ID</th><th>课程名称</th><th>课程代码</th><th>类型</th><th>颜色</th><th>操作</th></tr></thead>
                     <tbody id="courses-tbody"></tbody>
                 </table>
             </div>
@@ -330,7 +330,7 @@
 <!-- 模态框 -->
 <div id="modal-overlay" class="modal-overlay" style="display:none" onclick="closeModalOverlay(event)">
     <!-- 教师模态框 -->
-    <div id="teacher-modal" class="modal" style="display:none">
+    <div id="teacher-modal" class="modal" style="display:none;width:640px">
         <div class="modal-header"><h3 id="teacher-modal-title">添加教师</h3><button class="modal-close" onclick="closeModal('teacher-modal')">×</button></div>
         <div class="modal-body">
             <input type="hidden" id="teacher-id">
@@ -359,6 +359,11 @@
                     <label><input type="checkbox" value="7"> 周日</label>
                 </div>
             </div>
+            <div class="form-group">
+                <label>不排课时间段</label>
+                <p style="color:var(--text-muted);font-size:12px;margin-bottom:6px">点击具体时间段标记为不可排课，再点取消</p>
+                <div id="teacher-unavailable-slots" class="unavailable-slots-grid"></div>
+            </div>
         </div>
         <div class="modal-footer"><button class="btn btn-primary" onclick="saveTeacher()">保存</button><button class="btn btn-outline" onclick="closeModal('teacher-modal')">取消</button></div>
     </div>
@@ -371,10 +376,9 @@
             <div class="form-group"><label>课程名称 *</label><input type="text" id="course-name" required placeholder="如：高等数学、Python编程"></div>
             <div class="form-group"><label>课程代码</label><input type="text" id="course-code" placeholder="可选"></div>
             <div class="form-row">
-                <div class="form-group"><label>学分学时</label><input type="number" id="course-credit" value="2" min="1" max="10"></div>
                 <div class="form-group"><label>课程类型</label><select id="course-type"><option>必修</option><option>选修</option><option>实验</option></select></div>
+                <div class="form-group"><label>显示颜色</label><input type="color" id="course-color" value="#4A90D9"></div>
             </div>
-            <div class="form-group"><label>显示颜色</label><input type="color" id="course-color" value="#4A90D9"></div>
         </div>
         <div class="modal-footer"><button class="btn btn-primary" onclick="saveCourse()">保存</button><button class="btn btn-outline" onclick="closeModal('course-modal')">取消</button></div>
     </div>

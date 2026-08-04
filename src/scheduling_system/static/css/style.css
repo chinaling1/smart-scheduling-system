@@ -95,6 +95,17 @@ body { font-family: 'Segoe UI', 'Microsoft YaHei', sans-serif; background: var(-
 .timeslot-init-card { background: var(--surface); border-radius: var(--radius); padding: 20px; box-shadow: var(--shadow); }
 .timeslot-init-card h3 { font-size: 16px; margin-bottom: 16px; }
 
+/* ─── 不排课时间段网格 ─── */
+.unavailable-slots-grid { border: 1px solid var(--border); border-radius: var(--radius-sm); overflow: auto; max-height: 300px; }
+.unavailable-slots-grid table { border-collapse: collapse; width: 100%; font-size: 12px; }
+.unavailable-slots-grid th { background: #f8f9fa; padding: 6px 4px; text-align: center; border: 1px solid var(--border); font-weight: 600; color: var(--text-muted); min-width: 50px; position: sticky; top: 0; z-index: 1; }
+.unavailable-slots-grid td { padding: 0; border: 1px solid var(--border); text-align: center; cursor: pointer; transition: all 0.15s; min-width: 50px; height: 28px; }
+.unavailable-slots-grid td:hover { background: rgba(231,76,60,0.15); }
+.unavailable-slots-grid td.selected { background: var(--danger); color: #fff; font-weight: 600; }
+.unavailable-slots-grid td.selected:hover { background: var(--danger-dark); }
+.unavailable-slots-grid td.row-label { background: #f8f9fa; font-weight: 600; cursor: default; color: var(--text-muted); }
+.unavailable-slots-grid td.row-label:hover { background: #f8f9fa; }
+
 /* ─── 模态框 ─── */
 .modal-overlay { position: fixed; top: 0; left: 0; right: 0; bottom: 0; background: rgba(0,0,0,0.5); display: flex; align-items: center; justify-content: center; z-index: 1000; }
 .modal { background: var(--surface); border-radius: var(--radius); width: 500px; max-width: 90%; max-height: 85vh; overflow-y: auto; box-shadow: var(--shadow-lg); display: flex; flex-direction: column; }

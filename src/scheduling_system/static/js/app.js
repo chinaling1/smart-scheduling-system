@@ -2,6 +2,7 @@
 
 const API = '/api';
 let schedulingPollTimer = null;
+let cachedTimeslots = []; // 缓存时间段数据，用于教师不排课网格
 
 // 预定义科目列表（用户只能从列表中选择）
 const PREDEFINED_SUBJECTS = [
@@ -31,6 +32,77 @@ function renderSubjectTags(selected = []) {
 function getSelectedSubjects() {
     return Array.from(document.querySelectorAll('#teacher-subjects-tags .subject-tag.selected'))
         .map(t => t.dataset.value);
+}
+
+// ─── 不排课时间段网格 ───
+
+async function ensureTimeslotsCached() {
+    if (cachedTimeslots.length === 0) {
+        try { cachedTimeslots = await fetchJSON(`${API}/timeslots`); }
+        catch { cachedTimeslots = []; }
+    }
+    return cachedTimeslots;
+}
+
+async function renderUnavailableSlotsGrid(selectedIds = []) {
+    const container = document.getElementById('teacher-unavailable-slots');
+    if (!container) return;
+    const timeslots = await ensureTimeslotsCached();
+    if (timeslots.length === 0) {
+        container.innerHTML = '<p style="color:var(--text-muted);padding:12px">请先在"时间段"页面初始化时间段</p>';
+        return;
+    }
+    const days = ['', '周一', '周二', '周三', '周四', '周五', '周六', '周日'];
+    // 找出有哪些天和最大节次
+    const daySet = [...new Set(timeslots.map(t => t.day_of_week))].sort();
+    const maxPeriod = Math.max(...timeslots.map(t => t.period));
+    const selectedSet = new Set(selectedIds);
+
+    let html = '<table><thead><tr><th>节次</th>';
+    daySet.forEach(d => html += `<th>${days[d]}</th>`);
+    html += '</tr></thead><tbody>';
+    for (let p = 1; p <= maxPeriod; p++) {
+        html += `<tr><td class="row-label">第${p}节</td>`;
+        daySet.forEach(d => {
+            const ts = timeslots.find(t => t.day_of_week === d && t.period === p);
+            if (ts) {
+                const isSel = selectedSet.has(ts.id);
+                html += `<td class="${isSel ? 'selected' : ''}" data-tsid="${ts.id}" onclick="toggleUnavailableSlot(this)" title="${days[d]} 第${p}节">不</td>`;
+            } else {
+                html += '<td style="background:#f5f5f5;cursor:default"></td>';
+            }
+        });
+        html += '</tr>';
+    }
+    html += '</tbody></table>';
+    container.innerHTML = html;
+}
+
+function toggleUnavailableSlot(td) {
+    td.classList.toggle('selected');
+}
+
+function getSelectedUnavailableSlots() {
+    return Array.from(document.querySelectorAll('#teacher-unavailable-slots td.selected'))
+        .map(td => parseInt(td.dataset.tsid));
+}
+
+function formatUnavailableSlots(timeslotsVal, daysVal) {
+    const slotIds = parseJSONArr(timeslotsVal);
+    const dayArr = parseJSONArr(daysVal);
+    const parts = [];
+    if (dayArr.length) parts.push(dayArr.map(dayLabel).join('、') + '全天');
+    if (slotIds.length) {
+        // 尝试用缓存的时间段数据格式化
+        const days = ['', '周一', '周二', '周三', '周四', '周五', '周六', '周日'];
+        const slotStrs = slotIds.map(id => {
+            const ts = cachedTimeslots.find(t => t.id === id);
+            if (ts) return `${days[ts.day_of_week]}${ts.period}节`;
+            return `#${id}`;
+        });
+        parts.push(slotStrs.join('、'));
+    }
+    return parts.length ? parts.join('；') : '-';
 }
 
 // ─── 工具函数 ───
@@ -115,6 +187,7 @@ async function loadDashboard() {
 
 async function loadTeachers() {
     try {
+        await ensureTimeslotsCached();
         const teachers = await fetchJSON(`${API}/teachers`);
         const tbody = document.getElementById('teachers-tbody');
         tbody.innerHTML = teachers.map(t => `
@@ -122,7 +195,7 @@ async function loadTeachers() {
                 <td>${t.id}</td><td>${t.name}</td><td>${t.employee_id || '-'}</td>
                 <td>${t.department || '-'}</td><td>${t.title || '-'}</td>
                 <td>${formatSubjects(t.subjects)}</td>
-                <td>${formatUnavailableDays(t.unavailable_days)}</td>
+                <td style="font-size:12px">${formatUnavailableSlots(t.unavailable_timeslots, t.unavailable_days)}</td>
                 <td><button class="btn btn-sm btn-outline" onclick="editTeacher(${t.id})">编辑</button> <button class="btn btn-sm btn-danger" onclick="deleteTeacher(${t.id})">删除</button></td>
             </tr>`).join('') || '<tr><td colspan="8" class="empty-hint">暂无数据</td></tr>';
     } catch (e) { showToast('加载失败: ' + e.message, 'error'); }
@@ -137,6 +210,7 @@ function openModal(id) {
         document.getElementById('teacher-modal-title').textContent = '添加教师';
         renderSubjectTags([]);
         document.querySelectorAll('#teacher-unavailable-days input[type="checkbox"]').forEach(cb => cb.checked = false);
+        renderUnavailableSlotsGrid([]);
     }
 }
 
@@ -153,7 +227,7 @@ function closeModalOverlay(e) {
 }
 
 function editTeacher(id) {
-    fetchJSON(`${API}/teachers/${id}`).then(t => {
+    fetchJSON(`${API}/teachers/${id}`).then(async t => {
         document.getElementById('teacher-id').value = t.id;
         document.getElementById('teacher-name').value = t.name;
         document.getElementById('teacher-employee-id').value = t.employee_id || '';
@@ -164,6 +238,7 @@ function editTeacher(id) {
         document.querySelectorAll('#teacher-unavailable-days input[type="checkbox"]').forEach(cb => {
             cb.checked = unavailDays.includes(parseInt(cb.value));
         });
+        await renderUnavailableSlotsGrid(parseJSONArr(t.unavailable_timeslots));
         document.getElementById('teacher-modal-title').textContent = '编辑教师';
         openModal('teacher-modal');
     });
@@ -175,6 +250,7 @@ async function saveTeacher() {
     const subjectsArr = getSelectedSubjects();
     const unavailDays = Array.from(document.querySelectorAll('#teacher-unavailable-days input[type="checkbox"]:checked'))
         .map(cb => parseInt(cb.value));
+    const unavailSlots = getSelectedUnavailableSlots();
     const data = {
         name: document.getElementById('teacher-name').value,
         employee_id: empId || null,
@@ -182,6 +258,7 @@ async function saveTeacher() {
         title: document.getElementById('teacher-title').value || null,
         subjects: subjectsArr.length ? JSON.stringify(subjectsArr) : null,
         unavailable_days: unavailDays.length ? JSON.stringify(unavailDays) : null,
+        unavailable_timeslots: unavailSlots.length ? JSON.stringify(unavailSlots) : null,
     };
     try {
         if (id) await fetchJSON(`${API}/teachers/${id}`, { method: 'PUT', headers: {'Content-Type':'application/json'}, body: JSON.stringify(data) });
@@ -205,9 +282,9 @@ async function loadCourses() {
         const courses = await fetchJSON(`${API}/courses`);
         document.getElementById('courses-tbody').innerHTML = courses.map(c => `
             <tr><td>${c.id}</td><td>${c.name}</td><td>${c.code || '-'}</td>
-            <td>${c.credit_hours}</td><td>${c.course_type}</td>
+            <td>${c.course_type}</td>
             <td><span style="display:inline-block;width:16px;height:16px;background:${c.color};border-radius:3px;vertical-align:middle"></span> ${c.color}</td>
-            <td><button class="btn btn-sm btn-outline" onclick="editCourse(${c.id})">编辑</button> <button class="btn btn-sm btn-danger" onclick="deleteEntity('courses',${c.id})">删除</button></td></tr>`).join('') || '<tr><td colspan="7" class="empty-hint">暂无数据</td></tr>';
+            <td><button class="btn btn-sm btn-outline" onclick="editCourse(${c.id})">编辑</button> <button class="btn btn-sm btn-danger" onclick="deleteEntity('courses',${c.id})">删除</button></td></tr>`).join('') || '<tr><td colspan="6" class="empty-hint">暂无数据</td></tr>';
     } catch (e) { showToast('加载失败', 'error'); }
 }
 
@@ -216,7 +293,6 @@ function editCourse(id) {
         document.getElementById('course-id').value = c.id;
         document.getElementById('course-name').value = c.name;
         document.getElementById('course-code').value = c.code || '';
-        document.getElementById('course-credit').value = c.credit_hours;
         document.getElementById('course-type').value = c.course_type;
         document.getElementById('course-color').value = c.color;
         document.getElementById('course-modal-title').textContent = '编辑课程';
@@ -230,7 +306,6 @@ async function saveCourse() {
     const data = {
         name: document.getElementById('course-name').value,
         code: codeVal || null,
-        credit_hours: parseInt(document.getElementById('course-credit').value),
         course_type: document.getElementById('course-type').value,
         color: document.getElementById('course-color').value,
     };
@@ -421,18 +496,19 @@ async function initCustomTimeslots() {
             method: 'POST', headers: {'Content-Type':'application/json'}, body: JSON.stringify(body)
         });
         showToast(r.message, 'success');
+        cachedTimeslots = []; // 清除缓存，下次加载时重新获取
         loadTimeslots();
     } catch (e) { showToast('初始化失败: ' + e.message, 'error'); }
 }
 
 async function toggleTimeslot(id) {
-    try { await fetchJSON(`${API}/timeslots/${id}/toggle-available`, { method: 'PUT' }); loadTimeslots(); }
+    try { await fetchJSON(`${API}/timeslots/${id}/toggle-available`, { method: 'PUT' }); cachedTimeslots = []; loadTimeslots(); }
     catch (e) { showToast('操作失败', 'error'); }
 }
 
 async function deleteTimeslot(id) {
     if (!confirm('确认删除?')) return;
-    try { await fetchJSON(`${API}/timeslots/${id}`, { method: 'DELETE' }); showToast('删除成功', 'success'); loadTimeslots(); }
+    try { await fetchJSON(`${API}/timeslots/${id}`, { method: 'DELETE' }); showToast('删除成功', 'success'); cachedTimeslots = []; loadTimeslots(); }
     catch (e) { showToast('删除失败', 'error'); }
 }
 

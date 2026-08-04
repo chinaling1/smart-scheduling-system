@@ -25,7 +25,6 @@ _COLUMN_ALIASES: Dict[str, Dict[str, List[str]]] = {
     "courses": {
         "name":         ["课程名称", "课程名", "name", "科目名称", "科目"],
         "code":         ["课程代码", "课程编号", "code", "课程码"],
-        "credit_hours": ["学分学时", "学分", "学时", "credit_hours", "课时"],
         "course_type":  ["课程类型", "类型", "course_type", "类别", "课程类别"],
         "color":        ["颜色", "显示颜色", "color", "标记色"],
     },
@@ -242,15 +241,13 @@ def import_courses(rows: List[Dict], col_map: Dict[str, str], db: Session) -> Tu
             existing = db.query(Course).filter(Course.code == code).first()
             course_type = row.get(col_map.get("course_type", ""), "必修").strip() or "必修"
             color = row.get(col_map.get("color", ""), "#4A90D9").strip() or "#4A90D9"
-            credit = _safe_int(row.get(col_map.get("credit_hours", ""), 2), 2)
 
             if existing:
                 existing.name = name
-                existing.credit_hours = credit
                 existing.course_type = course_type
                 existing.color = color
             else:
-                course = Course(name=name, code=code, credit_hours=credit, course_type=course_type, color=color)
+                course = Course(name=name, code=code, course_type=course_type, color=color)
                 db.add(course)
             count += 1
         except Exception as e:
@@ -448,11 +445,11 @@ TEMPLATES: Dict[str, Dict] = {
     },
     "courses": {
         "filename": "课程导入模板.xlsx",
-        "headers": ["课程名称", "课程代码", "学分学时", "课程类型", "颜色"],
+        "headers": ["课程名称", "课程代码", "课程类型", "颜色"],
         "samples": [
-            ["高等数学", "MATH101", "4", "必修", "#4A90D9"],
-            ["Python编程", "CS101", "3", "必修", "#50C878"],
-            ["数据结构实验", "CS201L", "2", "实验", "#FF6B6B"],
+            ["高等数学", "MATH101", "必修", "#4A90D9"],
+            ["Python编程", "CS101", "必修", "#50C878"],
+            ["数据结构实验", "CS201L", "实验", "#FF6B6B"],
         ],
     },
     "classrooms": {
@@ -581,12 +578,12 @@ def load_sample_data(db: Session) -> dict:
 
     # 课程（课程即学科，课程名称即为学科名称）
     courses_data = [
-        {"name": "高等数学", "code": "MATH101", "credit_hours": 4, "course_type": "必修", "color": "#4A90D9"},
-        {"name": "Python编程", "code": "CS101", "credit_hours": 3, "course_type": "必修", "color": "#50C878"},
-        {"name": "数据结构", "code": "CS201", "credit_hours": 4, "course_type": "必修", "color": "#FF6B6B"},
-        {"name": "大学英语", "code": "ENG101", "credit_hours": 3, "course_type": "必修", "color": "#FFD93D"},
-        {"name": "线性代数", "code": "MATH102", "credit_hours": 3, "course_type": "必修", "color": "#6C5CE7"},
-        {"name": "数据库原理", "code": "CS301", "credit_hours": 3, "course_type": "必修", "color": "#A29BFE"},
+        {"name": "高等数学", "code": "MATH101", "course_type": "必修", "color": "#4A90D9"},
+        {"name": "Python编程", "code": "CS101", "course_type": "必修", "color": "#50C878"},
+        {"name": "数据结构", "code": "CS201", "course_type": "必修", "color": "#FF6B6B"},
+        {"name": "大学英语", "code": "ENG101", "course_type": "必修", "color": "#FFD93D"},
+        {"name": "线性代数", "code": "MATH102", "course_type": "必修", "color": "#6C5CE7"},
+        {"name": "数据库原理", "code": "CS301", "course_type": "必修", "color": "#A29BFE"},
     ]
     for c in courses_data:
         if not db.query(Course).filter(Course.code == c["code"]).first():
@@ -828,7 +825,7 @@ def import_timetable_from_excel(
             course = db.query(Course).filter(Course.name == course_name).first()
             if not course:
                 course = Course(name=course_name, code=f"IMP{course_name[:4]}{imported+1:04d}",
-                                credit_hours=2, course_type="必修", color="#4A90D9")
+                                course_type="必修", color="#4A90D9")
                 db.add(course)
                 db.flush()
                 details["courses"] += 1

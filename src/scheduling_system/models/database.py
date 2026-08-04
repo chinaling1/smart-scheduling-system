@@ -87,16 +87,25 @@ def _migrate_db():
             cols = conn.execute(text("PRAGMA table_info(courses)")).fetchall()
             col_names = {col[1] for col in cols}
 
-            # 迁移：将 code 列改为可空（SQLite 需重建表）
-            # 新 schema 不再包含 subject 列（课程即学科）
+            # 迁移：将 code 列改为可空，移除 credit_hours 列（SQLite 需重建表）
+            # 新 schema 不再包含 subject 和 credit_hours 列
             for col in cols:
                 if col[1] == "code" and col[3] == 1:  # notnull=1
-                    conn.execute(text("CREATE TABLE _courses_new (id INTEGER PRIMARY KEY AUTOINCREMENT, name VARCHAR(100) NOT NULL, code VARCHAR(30) UNIQUE, credit_hours INTEGER DEFAULT 2, course_type VARCHAR(20) DEFAULT '必修', color VARCHAR(7) DEFAULT '#4A90D9', created_at VARCHAR(30))"))
-                    conn.execute(text("INSERT INTO _courses_new (id, name, code, credit_hours, course_type, color, created_at) SELECT id, name, code, credit_hours, course_type, color, created_at FROM courses"))
+                    conn.execute(text("CREATE TABLE _courses_new (id INTEGER PRIMARY KEY AUTOINCREMENT, name VARCHAR(100) NOT NULL, code VARCHAR(30) UNIQUE, course_type VARCHAR(20) DEFAULT '必修', color VARCHAR(7) DEFAULT '#4A90D9', created_at VARCHAR(30))"))
+                    conn.execute(text("INSERT INTO _courses_new (id, name, code, course_type, color, created_at) SELECT id, name, code, course_type, color, created_at FROM courses"))
                     conn.execute(text("DROP TABLE courses"))
                     conn.execute(text("ALTER TABLE _courses_new RENAME TO courses"))
                     conn.commit()
                     break
+            else:
+                # code 已可空，检查是否需要移除 credit_hours
+                col_names = {col[1] for col in cols}
+                if "credit_hours" in col_names:
+                    conn.execute(text("CREATE TABLE _courses_new (id INTEGER PRIMARY KEY AUTOINCREMENT, name VARCHAR(100) NOT NULL, code VARCHAR(30) UNIQUE, course_type VARCHAR(20) DEFAULT '必修', color VARCHAR(7) DEFAULT '#4A90D9', created_at VARCHAR(30))"))
+                    conn.execute(text("INSERT INTO _courses_new (id, name, code, course_type, color, created_at) SELECT id, name, code, course_type, color, created_at FROM courses"))
+                    conn.execute(text("DROP TABLE courses"))
+                    conn.execute(text("ALTER TABLE _courses_new RENAME TO courses"))
+                    conn.commit()
 
 
 def reset_db():

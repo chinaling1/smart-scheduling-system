@@ -52,7 +52,6 @@ class Course(Base):
     id = Column(Integer, primary_key=True, autoincrement=True)
     name = Column(String(100), nullable=False, comment="课程名称")
     code = Column(String(30), unique=True, nullable=True, comment="课程代码（可选）")
-    credit_hours = Column(Integer, default=2, comment="学分学时")
     course_type = Column(String(20), default="必修", comment="课程类型: 必修/选修/实验")
     color = Column(String(7), default="#4A90D9", comment="课表显示颜色")
     created_at = Column(String(30), nullable=True)

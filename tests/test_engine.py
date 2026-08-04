@@ -139,6 +139,30 @@ def test_no_conflict_schedule():
     assert len(violations) == 0, f"不应有硬约束违反，但有: {violations}"
 
 
+def test_course_weekly_limit():
+    """测试同一班级同一课程每周不超过10节"""
+    ctx = _make_test_context()
+    checker = ConstraintChecker(ctx)
+
+    # plan1 是 course 101, class 301，创建11条记录超过10节上限
+    schedule = [(1, i % 7 + 1, 1) for i in range(11)]
+    violations = checker.check_hard_constraints(schedule)
+    limit_violations = [v for v in violations if v.constraint_name == "course_weekly_limit"]
+    assert len(limit_violations) > 0, "应检测到课程周课时超限"
+
+
+def test_course_weekly_limit_not_exceeded():
+    """测试同一班级同一课程每周不超过10节 - 未超限不应报错"""
+    ctx = _make_test_context()
+    checker = ConstraintChecker(ctx)
+
+    # plan1 是 course 101, class 301，创建10条记录（刚好不超限）
+    schedule = [(1, i % 7 + 1, 1) for i in range(10)]
+    violations = checker.check_hard_constraints(schedule)
+    limit_violations = [v for v in violations if v.constraint_name == "course_weekly_limit"]
+    assert len(limit_violations) == 0, "10节不应触发超限约束"
+
+
 def test_fitness_calculation():
     """测试适应度计算"""
     ctx = _make_test_context()

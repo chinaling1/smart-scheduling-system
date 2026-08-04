@@ -50,7 +50,6 @@ class TeacherResponse(TeacherBase):
 class CourseBase(BaseModel):
     name: str = Field(..., max_length=100, description="课程名称")
     code: Optional[str] = Field(None, max_length=30, description="课程代码（可选）")
-    credit_hours: int = Field(2, ge=1, le=10, description="学分学时")
     course_type: str = Field("必修", description="课程类型")
     color: str = Field("#4A90D9", max_length=7, description="显示颜色")
 
@@ -62,7 +61,6 @@ class CourseCreate(CourseBase):
 class CourseUpdate(BaseModel):
     name: Optional[str] = Field(None, max_length=100)
     code: Optional[str] = Field(None, max_length=30)
-    credit_hours: Optional[int] = Field(None, ge=1, le=10)
     course_type: Optional[str] = None
     color: Optional[str] = Field(None, max_length=7)
 

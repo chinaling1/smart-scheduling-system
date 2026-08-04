@@ -251,6 +251,28 @@ class ConstraintChecker:
             # 记录计划的时间段
             plan_timeslots.setdefault(plan_id, []).append(ts_id)
 
+        # 7. 同一班级同一课程每周不超过10节
+        class_course_count = {}  # (class_id, course_id) -> count
+        for plan_id, ts_id, room_id in schedule:
+            plan = self._find_plan(plan_id)
+            if not plan:
+                continue
+            key = (plan["class_id"], plan["course_id"])
+            class_course_count[key] = class_course_count.get(key, 0) + 1
+
+        MAX_WEEKLY_PER_COURSE = 10
+        for (class_id, course_id), count in class_course_count.items():
+            if count > MAX_WEEKLY_PER_COURSE:
+                violations.append(ConstraintViolation(
+                    constraint_name="course_weekly_limit",
+                    constraint_type="hard",
+                    entity_type="course",
+                    entity_id=course_id,
+                    timeslot_id=0,
+                    description=f"班级{class_id}的课程{course_id}每周{count}节，超过上限{MAX_WEEKLY_PER_COURSE}节",
+                    penalty=self.HARD_PENALTY,
+                ))
+
         return violations
 
     def check_soft_constraints(self, schedule: List[Tuple[int, int, int]]) -> List[ConstraintViolation]:
