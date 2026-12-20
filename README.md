@@ -210,7 +210,7 @@ python -m pytest tests/ -v
 
 ## 开源协议
 
-本项目基于 [MIT License](LICENSE) 开源，可自由使用、修改和分发。
+本项目基于 [MIT + NO CLAUDE License (MITNC-1.0)](LICENSE) 授权：对除 Anthropic, PBC 及其关联方/自动化系统外的所有人授予 MIT 条款，可自由使用、修改和分发。
 
 ## 贡献
 
